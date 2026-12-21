@@ -6,37 +6,42 @@
 - [01강. 변수, 자료형, 문자열](lessons/01-variables.md) (3개 주제)
 - [02강. Null Safety와 형변환](lessons/02-null-safety.md) (3개 주제)
 - [03강. 조건문, 표현식, 반복문](lessons/03-control-flow.md) (5개 주제)
-- [04강. 함수와 인자](lessons/04-functions.md) (3개 주제)
+- [04강. 함수와 인자](lessons/04-functions.md) (4개 주제)
 
 ## 02 · 객체지향 Kotlin
 
-- [05강. 클래스, 생성자, 프로퍼티](lessons/05-classes.md) (3개 주제)
-- [06강. Data Class, enum, object, sealed](lessons/06-data-and-sealed.md) (3개 주제)
-- [07강. 상속, 인터페이스, 추상 클래스](lessons/07-inheritance.md) (2개 주제)
+- [05강. 클래스, 생성자, 프로퍼티](lessons/05-classes.md) (4개 주제)
+- [06강. Data Class, enum, object, sealed, value class](lessons/06-data-sealed.md) (5개 주제)
+- [07강. 상속, 인터페이스, SAM](lessons/07-inheritance.md) (3개 주제)
 
 ## 03 · 함수형 프로그래밍
 
-- [08강. 람다와 고차 함수](lessons/08-lambdas.md) (2개 주제)
-- [09강. 컬렉션과 함수형 연산](lessons/09-collections.md) (3개 주제)
-- [10강. 확장 함수와 프로퍼티](lessons/10-extensions.md) (2개 주제)
-- [11강. Scope Function: let, run, with, apply, also](lessons/11-scope-functions.md) (2개 주제)
+- [08강. 람다와 고차 함수](lessons/08-lambdas.md) (3개 주제)
+- [09강. 컬렉션과 함수형 연산](lessons/09-collections.md) (4개 주제)
+- [10강. 확장 함수와 수신 객체](lessons/10-extensions.md) (3개 주제)
+- [11강. Scope Function: let, run, with, apply, also](lessons/11-scope-functions.md) (3개 주제)
 
-## 04 · Kotlin 심화와 JVM
+## 04 · Kotlin 심화와 Java 상호운용
 
-- [12강. 제네릭, variance, reified](lessons/12-generics.md) (2개 주제)
-- [13강. inline, reified, 위임](lessons/13-inline-and-delegation.md) (2개 주제)
-- [14강. 예외, 비교, 연산자와 JVM 상호운용](lessons/14-exceptions-and-jvm.md) (2개 주제)
+- [12강. 제네릭, variance, reified](lessons/12-generics.md) (3개 주제)
+- [13강. inline과 위임](lessons/13-inline-delegation.md) (3개 주제)
+- [14강. 예외, 연산자, Java 상호운용](lessons/14-exceptions-jvm.md) (5개 주제)
 
 ## 05 · Coroutine과 Flow
 
-- [15강. Coroutine과 suspend](lessons/15-coroutines.md) (3개 주제)
-- [16강. Flow, StateFlow, SharedFlow](lessons/16-flow.md) (2개 주제)
+- [15강. Coroutine 기초](lessons/15-coroutines.md) (3개 주제)
+- [16강. 취소, 예외, 공유 상태](lessons/16-coroutine-errors.md) (3개 주제)
+- [17강. Flow, StateFlow, SharedFlow](lessons/17-flow.md) (5개 주제)
 
 ## 06 · Android 실무
 
-- [17강. Compose와 상태 관리](lessons/17-compose.md) (2개 주제)
-- [18강. MVVM, UDF, Clean Architecture](lessons/18-architecture.md) (2개 주제)
-- [19강. Hilt, Room, Retrofit, DataStore](lessons/19-android-libraries.md) (3개 주제)
-- [20강. 테스트, 실전 앱, 면접 대비](lessons/20-testing-and-portfolio.md) (2개 주제)
+- [18강. Compose와 상태 관리](lessons/18-compose.md) (3개 주제)
+- [19강. MVVM, UDF, 상태 설계](lessons/19-architecture.md) (3개 주제)
+- [20강. Hilt, Room, Retrofit, DataStore, Navigation](lessons/20-android-libraries.md) (4개 주제)
+- [21강. 테스트](lessons/21-testing.md) (2개 주제)
 
-총 20강, 51개 주제. [기호 사전](SYNTAX.md) · [브라우저 학습실 안내](README.md)
+## 07 · Java → Kotlin 전환
+
+- [22강. 전환 실전과 포트폴리오](lessons/22-migration.md) (3개 주제)
+
+총 22강, 77개 주제, 확인 문제 166개. [Java → Kotlin 대응표](CHEATSHEET.md) · [기호 사전](SYNTAX.md) · [학습실 안내](README.md)

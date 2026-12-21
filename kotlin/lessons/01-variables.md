@@ -1,34 +1,51 @@
 # 01강. 변수, 자료형, 문자열
 
-> Java의 변수 선언을 Kotlin으로 바꾸면서 타입과 값의 관계를 정확히 이해합니다.
+> Java의 변수 선언을 Kotlin으로 옮기면서 val/var, 타입 추론, 문자열 템플릿을 익힙니다.
 
 [목차](../CURRICULUM.md) · [학습실 안내](../README.md)
 
 ## 1. val과 var
 
-### 문법 해부
+**한 줄 요약:** val은 Java의 final 변수, var는 일반 변수다. 기본은 val로 두고 값을 바꿔야 할 때만 var를 쓴다.
 
-~~~kotlin
+~~~text
 val name: String = "Kim"
 var count = 0
 ~~~
 
-### 왜 그렇게 동작할까?
+### 개념 정리
 
 val은 재할당할 수 없는 변수, var는 재할당 가능한 변수다. 콜론 뒤는 변수의 타입이며 = 오른쪽은 초기값이다. 타입을 생략하면 컴파일러가 초기값을 바탕으로 추론한다. val은 객체 내부까지 불변으로 보장하지 않는다.
 
-### Kotlin 예제
+#### 변수 선언 형태
 
-~~~kotlin
-val name: String = "Kim"
-var count = 0
-count += 1
-val items = mutableListOf("A")
-items.add("B") // 객체 내부 변경 가능
-// name = "Lee" // 컴파일 오류
-~~~
+| 선언 | 의미 | Java 대응 |
+| --- | --- | --- |
+| `val x = 1` | 한 번만 대입(읽기 전용) | `final int x = 1;` |
+| `var x = 1` | 재대입 가능 | `int x = 1;` |
+| `val x: Int` 선언 후 `x = 1` | 선언과 초기화 분리(한 번만 대입) | `final int x; x = 1;` |
+| `const val MAX = 10` | 컴파일 시점 상수. 최상위나 object 안에서만, 기본 타입과 String만 | `static final int MAX = 10;` |
+| `lateinit var x: Foo` | 나중에 초기화하는 non-null 프로퍼티 | 초기화하지 않은 필드 |
 
-### Java 비교 (개념 또는 실무 대응 예시)
+#### 타입 추론 규칙
+
+- 초기값이 있으면 타입을 생략할 수 있다. `1`은 Int, `1L`은 Long, `1.0`은 Double, `1.0f`는 Float, `"a"`는 String, `'a'`는 Char, `true`는 Boolean으로 추론된다.
+- 추론된 타입은 고정이다. `var n = 1` 뒤에 `n = "a"`는 컴파일 오류다. Kotlin은 정적 타입 언어다.
+- 초기값 없이 선언하려면 타입을 써야 한다(`val n: Int`). 지역 변수는 읽기 전에 반드시 대입돼 있어야 컴파일된다.
+- 공개 함수의 반환 타입과 공개 프로퍼티는 추론에 맡기지 않고 타입을 적는 것이 관례다.
+
+#### val은 불변이 아니라 재대입 금지다
+
+- `val list = mutableListOf(1)`에서 `list.add(2)`는 되고 `list = ...`만 안 된다.
+- 내용까지 못 바꾸게 하려면 타입을 읽기 전용(`List<Int>`)으로 두거나 data class와 `copy`로 새 객체를 만든다.
+- 커스텀 getter가 있는 val은 읽을 때마다 값이 달라질 수 있다.
+
+#### 고르는 기준
+
+- 기본은 val이다. var는 누적값, 카운터, 화면 상태처럼 실제로 바뀌는 값에만 쓴다.
+- IDE가 한 번도 재대입하지 않은 var에 "val로 바꿀 수 있음" 경고를 준다. 그대로 따르면 된다.
+
+### Java
 
 ~~~java
 final String name = "Kim";
@@ -38,208 +55,266 @@ final List<String> items = new ArrayList<>();
 items.add("B");
 ~~~
 
-### 실행 순서와 내부 동작
+### Kotlin
+
+~~~kotlin
+fun main() {
+    val name: String = "Kim"
+    var count = 0            // 타입 생략 → Int로 추론
+    count += 1
+    val items = mutableListOf("A")
+    items.add("B")           // 참조는 그대로, 내용만 변경
+    // name = "Lee"          // 컴파일 오류: val은 재대입 불가
+    println("$name $count $items")
+}
+~~~
+
+<details><summary>실행 결과</summary>
+
+~~~text
+Kim 1 [A, B]
+~~~
+
+</details>
+
+### 코드 따라가기
 
 1. name은 String 타입의 재할당 불가 변수로 선언
 2. count는 Int로 추론되어 증가 가능
 3. items 참조는 고정되지만 리스트는 변경 가능
 
-<details>
-<summary>코드 속 기호와 키워드 (8개)</summary>
-
-- **val**: 읽기 전용 변수 선언. 초기화한 참조를 재대입할 수 없다.
-  ~~~kotlin
-  val n = 10
-  ~~~
-
-- **var**: 재대입 가능한 변수 또는 프로퍼티 선언. 값이 바뀔 수 있다.
-  ~~~kotlin
-  var n = 10
-  ~~~
-
-- **:**: 변수·매개변수·반환 타입을 명시하거나 상위 타입과 타입 상한을 지정한다.
-  ~~~kotlin
-  val n: Int = 10
-  ~~~
-
-- **=**: 초기화·대입 또는 표현식 본문에 쓰인다. == 비교 연산자와 다르다.
-  ~~~kotlin
-  fun sum() = 1 + 2
-  ~~~
-
-- **()**: 함수 호출 인자 목록·매개변수 목록 또는 연산 그룹을 표현한다.
-  ~~~kotlin
-  println(10)
-  ~~~
-
-- **.**: 객체의 멤버나 확장 함수 접근, 패키지 경로 구분 등에 사용한다.
-  ~~~kotlin
-  name.length
-  ~~~
-
-- **+= / ++**: 복합 대입 및 1 증가 연산. var 값에 다시 대입하며 값의 타입에 따라 operator 규약을 사용한다. 증가 연산은 원자성을 보장하지 않는다.
-  ~~~kotlin
-  count++
-  ~~~
-
-- **// / /* */**: 한 줄 주석과 블록 주석. 설명 텍스트는 실행되지 않는다.
-  ~~~kotlin
-  // 설명
-  ~~~
-
-</details>
-
 ### 주의할 점
 
 val과 immutable 객체는 다르다. MutableList를 val로 잡아도 요소를 추가할 수 있다.
 
-### Android 실무
+### Android 실무에서는
 
 ViewModel에서 변경할 필요가 없는 Repository 참조에는 val을 사용한다.
 
-### 이해도 확인
+### 확인 문제
 
-val list = mutableListOf(1) 이후 list.add(2)는?
+**문제 1.** val list = mutableListOf(1) 이후 list.add(2)는?
 
-- A. 가능하다
-- B. 컴파일 오류
-- C. 실행 중 예외
+- 가능하다
+- 컴파일 오류
+- 실행 중 예외
 
 <details><summary>정답과 해설</summary>
 
-**정답: A. 가능하다**
+**가능하다**
 
 val은 변수 재할당을 막지 객체의 변경을 막지는 않는다.
 
 </details>
 
+**문제 2.** 다음 중 컴파일되지 않는 코드는?
+
+- val a = 1; a = 2
+- var b = 1; b = 2
+- val c = mutableListOf(1); c.add(2)
+
+<details><summary>정답과 해설</summary>
+
+**val a = 1; a = 2**
+
+val은 재대입을 막는다. var는 재대입할 수 있고, val로 잡은 가변 리스트는 내용을 바꿀 수 있다.
+
+</details>
+
 ## 2. 숫자 타입과 변환
 
-### 문법 해부
+**한 줄 요약:** int와 Integer의 구분 없이 Int 하나다. 숫자 타입 사이의 자동 확장(int → long)이 없어서 toLong()처럼 직접 변환한다.
 
-~~~kotlin
+~~~text
 Int · Long · Double · Float · Boolean · Char
 ~~~
 
-### 왜 그렇게 동작할까?
+### 개념 정리
 
 Kotlin은 정적 타입 언어다. Int, Long 등은 객체처럼 메서드를 호출할 수 있지만 JVM에서는 가능한 경우 기본형으로 표현된다. L은 Long 리터럴, f는 Float 리터럴, 작은따옴표는 Char, 큰따옴표는 String이다. 숫자 변수끼리의 변환은 명시적인 함수 호출이 원칙이다.
 
-### Kotlin 예제
+#### 기본 타입 전체
 
-~~~kotlin
-val count: Int = 10
-val total = 10L
-val ratio = 0.5f
-val character = 'A'
-val result: Long = count.toLong()
-val parsed: Int? = "123".toIntOrNull()
-~~~
+| 타입 | 크기 | 범위·정밀도 | 리터럴 | Java |
+| --- | --- | --- | --- | --- |
+| `Byte` | 8비트 | -128 ~ 127 | 전용 리터럴 없음. `val b: Byte = 1` | byte |
+| `Short` | 16비트 | -32,768 ~ 32,767 | 전용 리터럴 없음 | short |
+| `Int` | 32비트 | 약 ±21억 | `10`, `1_000_000`, `0xFF`, `0b1010` | int |
+| `Long` | 64비트 | 약 ±922경 | `10L` | long |
+| `Float` | 32비트 | 유효 숫자 6~7자리 | `1.5f` | float |
+| `Double` | 64비트 | 유효 숫자 15~16자리 | `1.5`, `1e3` | double |
+| `Boolean` | – | true / false | `true` | boolean |
+| `Char` | 16비트 | 문자 하나 | `'A'`, `'\n'` | char |
+| `String` | – | 문자열(불변) | `"abc"` | String |
+| `UByte`, `UShort`, `UInt`, `ULong` | 8~64비트 | 부호 없는 정수 | `10u`, `10uL` | 없음 |
 
-### Java 비교 (개념 또는 실무 대응 예시)
+- 정수 리터럴은 Int로, Int 범위를 넘으면 Long으로 추론된다. 소수 리터럴은 Double이다. Byte, Short, Float는 타입을 적거나 접미사를 붙여야 한다.
+- 8진수 리터럴은 없다. 밑줄(`1_000_000`)로 자릿수를 구분할 수 있다.
+- Java와 달리 `Char`는 숫자가 아니다. `'a' + 1`은 `'b'`(Char)이고, 코드 값은 `'a'.code`로 얻는다.
+
+#### 타입 변환
+
+- 변수끼리는 자동 확장이 없다. `val l: Long = intValue`는 오류이고 `intValue.toLong()`으로 쓴다.
+- 모든 숫자 타입에 `toByte()`, `toShort()`, `toInt()`, `toLong()`, `toFloat()`, `toDouble()`이 있다.
+- 리터럴은 받는 쪽 타입에 맞춰진다. `val l: Long = 1`과 `val b: Byte = 1`은 된다. 단 `val d: Double = 1`은 오류라서 `1.0`으로 써야 한다.
+- 연산에서는 큰 쪽으로 맞춰진다. `1 + 2L`은 Long, `1 + 1.5`는 Double이다.
+- 축소 변환은 값이 잘린다. `300.toByte()`는 44, `3.9.toInt()`는 3(버림)이다. 반올림은 `roundToInt()`를 쓴다.
+- 문자열 변환: `"12".toInt()`(실패하면 NumberFormatException), `"12".toIntOrNull()`, `"1.5".toDouble()`, `12.toString()`.
+
+#### 연산에서 Java와 다른 점
+
+| 항목 | Kotlin |
+| --- | --- |
+| 정수 나눗셈 | `7 / 2`는 3. Java와 같다 |
+| 오버플로 | 예외 없이 순환한다. `Int.MAX_VALUE + 1`은 `Int.MIN_VALUE` |
+| 비트 연산 | 기호가 아니라 이름: `shl`, `shr`, `ushr`, `and`, `or`, `xor`, `inv()` |
+| 다른 타입 비교 | `1 == 1L`은 컴파일 오류. 한쪽을 변환해야 한다 |
+| 상수 | `Int.MAX_VALUE`, `Long.MIN_VALUE`, `Double.NaN` |
+
+#### 박싱
+
+- `Int`는 JVM에서 `int`로 컴파일된다. `Int?`와 제네릭 인자(`List<Int>`)는 `Integer`로 박싱된다.
+- 박싱된 값을 `===`로 비교하면 같은 숫자라도 false가 나올 수 있다. 숫자는 항상 `==`로 비교한다.
+- 배열도 구분된다. `IntArray`는 `int[]`, `Array<Int>`는 `Integer[]`다.
+
+### Java
 
 ~~~java
 int count = 10;
 long total = 10L;
 float ratio = 0.5f;
-char character = 'A';
-long result = count;
-int parsed = Integer.parseInt("123");
+long big = count;                    // 자동 확장
+Integer parsed;
+try {
+    parsed = Integer.parseInt("12a");
+} catch (NumberFormatException e) {
+    parsed = null;
+}
 ~~~
 
-### 실행 순서와 내부 동작
+### Kotlin
 
-1. 10은 Int로 추론
-2. toLong()으로 Long 변환
-3. toIntOrNull()은 파싱 실패 시 null 반환
-4. Int? 또는 제네릭에서 boxing 가능
+~~~kotlin
+fun main() {
+    val count: Int = 10
+    val total = 10L                  // Long
+    val ratio = 0.5f                 // Float
+    val big: Long = count.toLong()   // 자동 확장 없음
+    val parsed: Int? = "12a".toIntOrNull()
+    println(big + total)
+    println(parsed)
+    println(7 / 2)                   // 정수 나눗셈
+    println(7 / 2.0)
+    println(ratio)
+}
+~~~
 
-<details>
-<summary>코드 속 기호와 키워드 (6개)</summary>
+<details><summary>실행 결과</summary>
 
-- **val**: 읽기 전용 변수 선언. 초기화한 참조를 재대입할 수 없다.
-  ~~~kotlin
-  val n = 10
-  ~~~
-
-- **:**: 변수·매개변수·반환 타입을 명시하거나 상위 타입과 타입 상한을 지정한다.
-  ~~~kotlin
-  val n: Int = 10
-  ~~~
-
-- **=**: 초기화·대입 또는 표현식 본문에 쓰인다. == 비교 연산자와 다르다.
-  ~~~kotlin
-  fun sum() = 1 + 2
-  ~~~
-
-- **()**: 함수 호출 인자 목록·매개변수 목록 또는 연산 그룹을 표현한다.
-  ~~~kotlin
-  println(10)
-  ~~~
-
-- **.**: 객체의 멤버나 확장 함수 접근, 패키지 경로 구분 등에 사용한다.
-  ~~~kotlin
-  name.length
-  ~~~
-
-- **?**: 타입 바로 뒤의 ?는 null이 허용됨을 의미한다.
-  ~~~kotlin
-  String?
-  ~~~
+~~~text
+20
+null
+3
+3.5
+0.5
+~~~
 
 </details>
+
+### 코드 따라가기
+
+1. 10은 Int, 10L은 Long, 0.5f는 Float로 추론
+2. Int를 Long 변수에 넣으려면 toLong()을 호출
+3. toIntOrNull()은 숫자가 아니면 예외 대신 null 반환
+4. Int끼리 나누면 소수점 아래를 버림
 
 ### 주의할 점
 
 toInt()는 유효하지 않은 문자열에서 NumberFormatException을 던진다. 큰 숫자의 축소 변환에도 주의한다.
 
-### Android 실무
+### Android 실무에서는
 
 EditText 입력을 숫자로 바꿀 때 toIntOrNull()을 사용한다.
 
-### 이해도 확인
+### 확인 문제
 
-val n = 100; val l: Long = n 은?
+**문제 1.** val n = 100; val l: Long = n 은?
 
-- A. 정상 컴파일
-- B. 컴파일 오류
-- C. l은 자동으로 Double
+- 정상 컴파일
+- 컴파일 오류
+- l은 자동으로 Double
 
 <details><summary>정답과 해설</summary>
 
-**정답: B. 컴파일 오류**
+**컴파일 오류**
 
 Int 변수는 Long으로 암시적으로 대입할 수 없다. n.toLong()을 사용한다.
 
 </details>
 
+**문제 2.** println(7 / 2)의 출력은?
+
+- 3
+- 3.5
+- 4
+
+<details><summary>정답과 해설</summary>
+
+**3**
+
+Int끼리의 나눗셈은 정수 몫만 남긴다. 소수 결과가 필요하면 한쪽을 Double로 바꾼다(7 / 2.0).
+
+</details>
+
 ## 3. 문자열 템플릿과 Raw String
 
-### 문법 해부
+**한 줄 요약:** 문자열을 +로 잇는 대신 "$변수"와 "${식}"을 쓴다. 여러 줄 문자열과 정규식은 """Raw String"""으로 이스케이프 없이 쓴다.
 
-~~~kotlin
+~~~text
 $name · ${expression} · """ · trimIndent()
 ~~~
 
-### 왜 그렇게 동작할까?
+### 개념 정리
 
 달러 기호 뒤의 변수명은 문자열에 값으로 삽입된다. 중괄호는 연산이나 프로퍼티 접근 같은 복합 표현식을 묶는다. 큰따옴표 세 개는 Raw String의 시작/끝이며, 줄바꿈과 역슬래시를 그대로 보존한다. trimIndent()는 공통 들여쓰기와 양끝 빈 줄을 정리한다.
 
-### Kotlin 예제
+#### 템플릿 규칙
 
-~~~kotlin
-val name = "Kim"
-val length = name.length
-println("이름: $name, 길이: ${name.length}")
-val json = """
-    {
-        "name": "$name"
-    }
-""".trimIndent()
-val regex = """\d+""".toRegex()
-~~~
+- `$name`은 식별자 하나를, `${식}`은 임의의 식을 넣는다. 프로퍼티 접근(`${user.name}`), 함수 호출, 연산, if 식 모두 가능하다.
+- `$name.length`는 name 값 뒤에 ".length"라는 글자가 붙는다. 프로퍼티를 넣으려면 `${name.length}`로 쓴다.
+- 변수 뒤에 한글이 바로 붙으면 중괄호가 필요하다. 한글도 식별자 문자라서 `$count개`는 `count개`라는 변수를 찾는다. `${count}개`로 쓴다.
+- `$` 자체를 출력하려면 일반 문자열에서는 `\$`, Raw String에서는 `${'$'}`를 쓴다.
 
-### Java 비교 (개념 또는 실무 대응 예시)
+#### 문자열 종류
+
+| 종류 | 표기 | 이스케이프 | 템플릿 |
+| --- | --- | --- | --- |
+| 일반 문자열 | `"..."` | `\n`, `\t`, `\"`, `\\`, `\$`, `\uXXXX` | 동작 |
+| Raw String | `"""..."""` | 없음. 역슬래시와 줄바꿈이 그대로 | 동작 |
+| 문자 | `'a'` | `'\n'`, `'\''` | – |
+
+- `trimIndent()`는 공통 들여쓰기와 첫·마지막 빈 줄을 없앤다. `trimMargin()`은 각 줄에서 `|` 기호까지를 없앤다.
+
+#### 자주 쓰는 String 함수와 Java 대응
+
+| Java | Kotlin |
+| --- | --- |
+| `s.equals(t)` | `s == t` |
+| `s.equalsIgnoreCase(t)` | `s.equals(t, ignoreCase = true)` |
+| `s == null \|\| s.isEmpty()` | `s.isNullOrEmpty()`, `s.isNullOrBlank()` |
+| `s.charAt(0)` | `s[0]`, `s.first()`, `s.last()` |
+| `s.substring(0, 3)` | `s.substring(0, 3)`, `s.take(3)`, `s.drop(3)`, `s.substringBefore("@")`, `s.substringAfter("@")` |
+| `s.contains("a")` | `"a" in s` |
+| `s.toUpperCase()` | `s.uppercase()`, `s.lowercase()` |
+| `String.format("%05d", n)` | `"%05d".format(n)`, `n.toString().padStart(5, '0')` |
+| `String.join(",", list)` | `list.joinToString(",")` |
+| `s.split(",")` | `s.split(",")` |
+| `new StringBuilder()` | `buildString { append("a") }` |
+
+- `split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex("\\s+"))`를 쓴다.
+- String은 불변이다. `s[0] = 'x'`는 안 된다.
+
+### Java
 
 ~~~java
 String name = "Kim";
@@ -248,78 +323,83 @@ String json = "{\"name\": \"" + name + "\"}";
 Pattern regex = Pattern.compile("\\d+");
 ~~~
 
-### 실행 순서와 내부 동작
+### Kotlin
+
+~~~kotlin
+fun main() {
+    val name = "Kim"
+    println("이름: $name, 길이: ${name.length}")
+    val json = """
+        {
+            "name": "$name"
+        }
+    """.trimIndent()
+    println(json)
+    val regex = """\d+""".toRegex()      // \\d+ 로 쓸 필요 없음
+    println(regex.find("order-42")?.value)
+    println("템플릿 문법: \$name")        // 달러 기호를 그대로 출력
+}
+~~~
+
+<details><summary>실행 결과</summary>
+
+~~~text
+이름: Kim, 길이: 3
+{
+    "name": "Kim"
+}
+42
+템플릿 문법: $name
+~~~
+
+</details>
+
+### 코드 따라가기
 
 1. $name을 현재 값으로 치환
 2. 중괄호 표현식은 먼저 평가
 3. Raw String은 이스케이프를 처리하지 않음
 4. 문자열 템플릿은 Raw String에서도 작동
 
-<details>
-<summary>코드 속 기호와 키워드 (7개)</summary>
-
-- **val**: 읽기 전용 변수 선언. 초기화한 참조를 재대입할 수 없다.
-  ~~~kotlin
-  val n = 10
-  ~~~
-
-- **=**: 초기화·대입 또는 표현식 본문에 쓰인다. == 비교 연산자와 다르다.
-  ~~~kotlin
-  fun sum() = 1 + 2
-  ~~~
-
-- **()**: 함수 호출 인자 목록·매개변수 목록 또는 연산 그룹을 표현한다.
-  ~~~kotlin
-  println(10)
-  ~~~
-
-- **{}**: 블록, 람다, 클래스 본문 등의 범위를 표시한다. 모든 블록이 마지막 표현식을 반환하는 것은 아니다.
-  ~~~kotlin
-  if (ok) { 1 } else { 0 }
-  ~~~
-
-- **.**: 객체의 멤버나 확장 함수 접근, 패키지 경로 구분 등에 사용한다.
-  ~~~kotlin
-  name.length
-  ~~~
-
-- **$ / ${...}**: 문자열 템플릿. 변수 또는 표현식의 값을 문자열에 삽입한다.
-  ~~~kotlin
-  "이름: $name"
-  ~~~
-
-- **"""**: Raw String의 경계. 줄바꿈·역슬래시를 그대로 보존하며 템플릿은 동작한다.
-  ~~~kotlin
-  """\d+"""
-  ~~~
-
-</details>
-
 ### 주의할 점
 
 Raw String에서 \n은 줄바꿈이 아니라 역슬래시와 n이다. 달러를 실제 문자로 출력할 때 템플릿 문법에 주의한다.
 
-### Android 실무
+### Android 실무에서는
 
 JSON 테스트 데이터와 Room SQL 문자열을 읽기 쉽게 작성한다.
 
-### 이해도 확인
+### 확인 문제
 
-Raw String의 역슬래시 n은?
+**문제 1.** Raw String의 역슬래시 n은?
 
-- A. 줄바꿈
-- B. 문자 그대로
-- C. 컴파일 오류
+- 줄바꿈
+- 문자 그대로
+- 컴파일 오류
 
 <details><summary>정답과 해설</summary>
 
-**정답: B. 문자 그대로**
+**문자 그대로**
 
 Raw String은 역슬래시 이스케이프를 해석하지 않는다.
 
 </details>
 
-## 종합 코딩 실습
+**문제 2.** val a = 3 일 때 println("a + 1 = ${a + 1}")의 출력은?
+
+- a + 1 = 4
+- a + 1 = ${a + 1}
+- a + 1 = 31
+
+<details><summary>정답과 해설</summary>
+
+**a + 1 = 4**
+
+${ } 안의 식이 먼저 계산되어 4가 문자열에 들어간다.
+
+</details>
+
+## 종합 실습
 
 사용자 이름과 입력한 개수를 문자열로 출력하고, 잘못된 숫자 입력도 안전하게 처리해 보세요.
 
@@ -334,10 +414,10 @@ println("$name: $count 개")
 
 </details>
 
-## 기술 면접 정리
+## 면접에서 설명해 보기
 
 val과 var의 차이는? val은 재할당 제한이며 깊은 불변성과는 별개다.
 
 ---
 
-> 예제는 문법과 구조를 설명하는 발췌 코드일 수 있습니다. Android 예제는 적절한 Gradle 의존성, import, 클래스와 실행 환경이 필요합니다. 모든 코드가 개별 컴파일 검증된 것은 아닙니다.
+> fun main이 있는 예제는 Kotlin Playground에서 그대로 실행할 수 있습니다. Android 예제는 발췌 코드이며 Gradle 의존성과 import가 필요합니다.

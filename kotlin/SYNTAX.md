@@ -391,3 +391,67 @@ fun log(): Unit
 ~~~kotlin
 fun fail(): Nothing
 ~~~
+
+## 50. T.() -> R
+
+수신 객체 지정 함수 타입. 이 타입의 람다 안에서는 this가 T다.
+
+~~~kotlin
+block: StringBuilder.() -> Unit
+~~~
+
+## 51. fun interface
+
+추상 메서드가 하나인 인터페이스. 람다로 구현 객체를 만들 수 있다(SAM 변환).
+
+~~~kotlin
+fun interface Validator { fun check(s: String): Boolean }
+~~~
+
+## 52. inner
+
+바깥 클래스의 인스턴스를 참조하는 내부 클래스. 없으면 Java의 static 중첩 클래스와 같다.
+
+~~~kotlin
+inner class Inner
+~~~
+
+## 53. value class
+
+값 하나를 감싸 타입 안전성을 주는 클래스. 가능한 곳에서는 내부 값으로 대체된다.
+
+~~~kotlin
+@JvmInline value class UserId(val value: String)
+~~~
+
+## 54. inline / reified
+
+inline은 호출 지점에 본문을 복사한다. reified는 inline 함수에서 타입 인자를 실행 중에도 쓸 수 있게 한다.
+
+~~~kotlin
+inline fun <reified T> isType(v: Any) = v is T
+~~~
+
+## 55. where
+
+타입 매개변수에 제약을 둘 이상 걸 때 쓴다.
+
+~~~kotlin
+fun <T> f(x: T) where T : CharSequence, T : Comparable<T>
+~~~
+
+## 56. lateinit
+
+non-null var의 초기화를 나중으로 미룬다. 초기화 전에 읽으면 예외가 난다.
+
+~~~kotlin
+lateinit var title: String
+~~~
+
+## 57. typealias
+
+기존 타입에 다른 이름을 붙인다. 새 타입을 만들지는 않는다.
+
+~~~kotlin
+typealias Handler = (Int) -> Unit
+~~~
