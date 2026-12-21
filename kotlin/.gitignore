@@ -1,0 +1,8 @@
+# 개인 학습 기록과 사이트 백업 (이 저장소는 공개입니다.)
+kotlin-academy-progress*.json
+progress*.json
+study-log.local.md
+notes.local/
+drafts.local/
+.env
+.env.*

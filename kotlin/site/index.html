@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Java 개발자를 위한 Kotlin 문법과 Android 실무 학습실">
+<title>Kotlin Academy | Java 개발자를 위한 학습실</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="content.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-button mobile-menu" id="menuBtn" aria-label="강의 목차 열기">☰</button>
+  <a href="#home" class="brand"><span class="logo"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h4v7l7-7h5l-9 9 9 7h-6l-6-6v6H5V4Z" fill="white"/></svg></span><span>Kotlin<span class="brand-accent">Academy</span><small>JAVA TO KOTLIN</small></span></a>
+  <button class="search-trigger" id="searchBtn"><span class="search-icon">⌕</span><span>강의, 문법, 코드 검색</span><kbd>Ctrl K</kbd></button>
+  <div class="header-right"><span class="save-status" id="saveStatus"><span class="dot"></span> 이 브라우저에 저장됨</span><button id="themeBtn" class="icon-button" aria-label="테마 전환" title="테마 전환">☾</button><button id="profileBtn" class="header-avatar" title="학습 설정과 백업" aria-label="학습 설정과 백업">K</button></div>
+</header>
+<div class="shell">
+<aside id="sidebar" class="sidebar" aria-label="커리큘럼"></aside>
+<main id="main" class="main" tabindex="-1"></main>
+<aside id="right" class="rightbar" aria-label="현재 강의 목차"></aside>
+</div>
+<div class="mobile-overlay" id="overlay"></div>
+<dialog id="searchDialog"><div class="dialog-head"><h2>전체 검색</h2><button class="icon-button close-dialog" aria-label="닫기">×</button></div><input id="searchInput" type="search" placeholder="예: return, ?. , Coroutine, when" autocomplete="off"><div id="searchResults" class="search-results"></div></dialog>
+<dialog id="settingsDialog"><div class="dialog-head"><h2>학습 데이터</h2><button class="icon-button close-dialog" aria-label="닫기">×</button></div><p>진도, 퀴즈 기록, 메모, 실습 코드와 마지막 학습 위치는 현재 브라우저의 로컬 저장소에 자동 저장됩니다. 다른 기기 이용 또는 브라우저 데이터 삭제 전에는 백업해 주세요.</p><div class="setting-actions"><button class="primary" id="exportBtn">학습 데이터 백업</button><label class="secondary upload-btn">백업 가져오기<input type="file" id="importFile" accept="application/json,.json" hidden></label><button class="secondary danger" id="resetBtn">학습 기록 초기화</button></div><div id="settingsStatus" role="status"></div></dialog>
+<div id="toast" role="status"></div>
+</body></html>
