@@ -79,6 +79,15 @@ items.add("B");`,
           ],
           pitfall: "val과 immutable 객체는 다르다. MutableList를 val로 잡아도 요소를 추가할 수 있다.",
           practice: "ViewModel에서 변경할 필요가 없는 Repository 참조에는 val을 사용한다.",
+          fill: `fun main() {
+    «val» name: String = "Kim"
+    «var» count = 0
+    count += 1
+    val items = «mutableListOf»("A")
+    items.add("B")
+
+    println("$name $count $items")
+}`,
           quiz: [
             {
               q: "val list = mutableListOf(1) 이후 list.add(2)는?",
@@ -99,6 +108,20 @@ items.add("B");`,
               ],
               answer: 0,
               explain: "val은 재대입을 막는다. var는 재대입할 수 있고, val로 잡은 가변 리스트는 내용을 바꿀 수 있다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "[1, 2]",
+                "[1]",
+                "컴파일 오류"
+              ],
+              answer: 0,
+              explain: "a와 b는 같은 리스트를 가리킨다. val은 참조를 고정할 뿐 복사하지 않는다.",
+              code: `val a = mutableListOf(1)
+val b = a
+b.add(2)
+println(a)`
             }
           ]
         },
@@ -217,6 +240,27 @@ A 65 true
           ],
           pitfall: "toInt()는 유효하지 않은 문자열에서 NumberFormatException을 던진다. 큰 숫자의 축소 변환에도 주의한다.",
           practice: "EditText 입력을 숫자로 바꿀 때 toIntOrNull()을 사용한다.",
+          fill: `fun main() {
+    val count: Int = 10
+    val total = «10L»
+    val ratio = «0.5f»
+    val big: Long = count.«toLong()»
+    val parsed: Int? = "12a".«toIntOrNull()»
+    println(big + total)
+    println(parsed)
+    println(7 / 2)
+    println(7 / 2.0)
+    println(ratio)
+    val small: Byte = 127
+    val port: Short = 8080
+    println(small + port)
+    val unsigned: «UInt» = 4_000_000_000u
+    println(unsigned)
+    val letter: Char = 'A'
+    val isUpper: Boolean = letter in 'A'..'Z'
+    println("$letter \${letter.«code»} $isUpper")
+    println(Int.MAX_VALUE + 1)
+}`,
           quiz: [
             {
               q: "val n = 100; val l: Long = n 은?",
@@ -237,6 +281,17 @@ A 65 true
               ],
               answer: 0,
               explain: "Int끼리의 나눗셈은 정수 몫만 남긴다. 소수 결과가 필요하면 한쪽을 Double로 바꾼다(7 / 2.0)."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "4.0",
+                "5.0",
+                "4"
+              ],
+              answer: 0,
+              explain: "왼쪽부터 계산한다. 10 / 4가 먼저 정수 나눗셈으로 2가 되고, 2 * 2.0이 4.0이다.",
+              code: "println(10 / 4 * 2.0)"
             }
           ]
         },
@@ -332,6 +387,19 @@ Pattern regex = Pattern.compile("\\\\d+");`,
           ],
           pitfall: "Raw String에서 \\n은 줄바꿈이 아니라 역슬래시와 n이다. 달러를 실제 문자로 출력할 때 템플릿 문법에 주의한다.",
           practice: "JSON 테스트 데이터와 Room SQL 문자열을 읽기 쉽게 작성한다.",
+          fill: `fun main() {
+    val name = "Kim"
+    println("이름: $name, 길이: «\${name.length}»")
+    val json = """
+        {
+            "name": "$name"
+        }
+    """.«trimIndent»()
+    println(json)
+    val regex = """\\d+""".toRegex()
+    println(regex.find("order-42")?.value)
+    println("템플릿 문법: «\\$»name")
+}`,
           quiz: [
             {
               q: "Raw String의 역슬래시 n은?",
@@ -460,6 +528,16 @@ fun main() {
           ],
           pitfall: "빈 문자열은 null이 아니다. !!은 null을 해결하는 것이 아니라 오류를 런타임으로 미룬다.",
           practice: "Fragment의 activity?.finish()나 intent.getStringExtra(\"id\") ?: return에 활용한다.",
+          fill: `fun length(name: «String?»): Int {
+    return name«?.»length «?:» 0
+}
+
+fun main() {
+    val title: String? = null
+    println(title«?.»length)
+    println(length(title))
+    println(length("Kotlin"))
+}`,
           quiz: [
             {
               q: "null인 name에 name?.length ?: 5 를 적용하면?",
@@ -481,6 +559,18 @@ fun main() {
               ],
               answer: 0,
               explain: "?.는 수신 객체가 null이면 메서드를 호출하지 않고 null을 결과로 낸다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "없음",
+                "1",
+                "null"
+              ],
+              answer: 0,
+              explain: "s가 null이라 뒤의 호출이 모두 건너뛰어져 전체가 null이고, Elvis가 \"없음\"을 고른다.",
+              code: `val s: String? = null
+println(s?.length?.plus(1) ?: "없음")`
             }
           ]
         },
@@ -580,6 +670,22 @@ fun main() {
           ],
           pitfall: "변경 가능한 멤버 var나 커스텀 getter는 Smart Cast하기 어려울 수 있다. 지역 val로 복사하거나 ?.를 사용한다.",
           practice: "(view as? TextView)?.text = \"안녕\" 처럼 View 타입이 맞을 때만 업데이트한다.",
+          fill: `fun describe(value: Any?): String {
+    if (value «is» String) {
+        return "문자열 길이 \${value.length}"
+    }
+    if (value «!is» Int) return "기타"
+    return "정수 \${value + 1}"
+}
+
+fun main() {
+    println(describe("abc"))
+    println(describe(41))
+    println(describe(null))
+    val any: Any = 42
+    val text: String? = any «as?» String
+    println(text?.length ?: -1)
+}`,
           quiz: [
             {
               q: "val x: Any = 42; val s = x as? String의 결과는?",
@@ -594,7 +700,7 @@ fun main() {
             {
               q: "class Box { var item: Any? = null } 에서 if (box.item is String) box.item.length 가 컴파일되지 않는 이유는?",
               options: [
-                "var 프로퍼티는 검사와 사용 사이에 값이 바뀔 수 있어서",
+                "var라서 그 사이에 값이 바뀔 수 있어서",
                 "Any? 타입에는 is를 쓸 수 없어서",
                 "String에 length 프로퍼티가 없어서"
               ],
@@ -692,6 +798,18 @@ fun main() {
           ],
           pitfall: "Java에서 오는 Platform Type은 명시적으로 Nullable 타입에 받거나 라이브러리의 null 어노테이션을 확인한다.",
           practice: "Java 레거시 SDK의 getName() 반환값을 String?에 담아 안전하게 사용한다.",
+          fill: `fun show(input: String?) {
+    val text = input «?: return»
+    println(text.length)
+}
+
+fun main() {
+    show("Kotlin")
+    show(null)
+    val items: List<String?>? = listOf("A", null, "B")
+    val safe: List<String> = items?.«filterNotNull»() ?: «emptyList»()
+    println(safe)
+}`,
           quiz: [
             {
               q: "List<String?>에서 ?가 의미하는 것은?",
@@ -706,8 +824,8 @@ fun main() {
             {
               q: "null을 반환할 수 있는 Java 메서드 String getName()의 결과를 val n: String = user.name 으로 받으면?",
               options: [
-                "컴파일은 되고, null이 오면 대입 시점에 예외가 난다",
-                "컴파일 오류가 난다",
+                "null이 오면 대입하는 순간 예외가 난다",
+                "타입이 맞지 않아 컴파일 오류가 난다",
                 "null이 저장되고 아무 일도 일어나지 않는다"
               ],
               answer: 0,
@@ -820,6 +938,18 @@ System.out.println(max); // 20`,
           ],
           pitfall: "모든 중괄호가 값을 자동 반환하는 것은 아니다. fun sum(): Int { 1 + 2 }는 오류다. 일반 함수 블록에서는 return이 필요하다. 마지막 표현식이 println(...)이면 Unit이 결과가 된다.",
           practice: "progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE 처럼 UI 값을 조건에 따라 대입한다.",
+          fill: `fun main() {
+    val a = 10
+    val b = 20
+    val max = «if» (a > b) {
+        a
+    } else {
+        b
+    }
+    println(max)
+    val label = if (max >= 15) "큼" «else» "작음"
+    println(label)
+}`,
           quiz: [
             {
               q: "val x = if (true) { 10; 20 } else { 30 } 에서 x는?",
@@ -938,6 +1068,25 @@ fun main() {
           ],
           pitfall: "when은 Java 전통 switch처럼 fall-through하지 않는다. 넓은 조건을 먼저 쓰면 더 구체적인 조건을 가릴 수 있다. enum 전체 분기를 처리하면 else를 생략할 수 있다.",
           practice: "API 상태 코드별 메시지 및 Compose의 UiState 분기에서 사용한다.",
+          fill: `fun message(code: Int): String = «when» (code) {
+    «200, 201» -> "성공"
+    «in» 400..499 -> "요청 오류"
+    in 500..599 -> "서버 오류"
+    «else» -> "기타"
+}
+
+fun describe(x: Any): String = when (x) {
+    «is» String -> "문자열(\${x.length})"
+    is Int -> if (x % 2 == 0) "짝수" else "홀수"
+    else -> "모름"
+}
+
+fun main() {
+    println(message(404))
+    println(message(201))
+    println(describe("abc"))
+    println(describe(7))
+}`,
           quiz: [
             {
               q: "when { score >= 60 -> \"D\"; score >= 90 -> \"A\"; else -> \"F\" }에서 score=95면?",
@@ -952,12 +1101,28 @@ fun main() {
             {
               q: "when을 값으로 쓸 때 else를 생략할 수 있는 경우는?",
               options: [
-                "enum이나 sealed 타입의 모든 경우를 분기했을 때",
-                "언제나 생략할 수 있다",
-                "Int 범위를 두 개 이상 썼을 때"
+                "enum의 모든 상수를 분기했을 때",
+                "분기가 세 개 이상 있을 때",
+                "대상이 Int나 String 타입일 때"
               ],
               answer: 0,
               explain: "컴파일러가 모든 경우가 처리됐다고 확인할 수 있을 때만 else 없이 값으로 쓸 수 있다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "수",
+                "정수",
+                "기타"
+              ],
+              answer: 0,
+              explain: "Int는 Number의 하위 타입이라 첫 분기에서 이미 일치한다. 좁은 타입을 위에 둔다.",
+              code: `val x: Any = 5
+println(when (x) {
+    is Number -> "수"
+    is Int -> "정수"
+    else -> "기타"
+})`
             }
           ]
         },
@@ -1048,6 +1213,17 @@ true
           ],
           pitfall: "인덱스는 보통 0..size가 아니라 0 until size 또는 indices를 사용한다. ..<는 Kotlin 1.9부터 안정 지원.",
           practice: "리스트의 유효한 인덱스에만 접근하고 반복할 항목 수를 제어한다.",
+          fill: `fun main() {
+    for (i in 0 «until|..<» 3) print("$i ")
+    println()
+    for (i in 1«..»3) print("$i ")
+    println()
+    for (i in 5 «downTo» 1 «step» 2) print("$i ")
+    println()
+    println(3 in 1..5)
+    println(6 «!in» 1..5)
+    println((0..<3).toList())
+}`,
           quiz: [
             {
               q: "for (i in 10 downTo 1 step 3)의 값은?",
@@ -1062,12 +1238,23 @@ true
             {
               q: "for (i in 0..list.size) 로 list[i]를 읽으면?",
               options: [
-                "마지막 반복에서 IndexOutOfBoundsException이 난다",
-                "정상 동작한다",
-                "컴파일 오류가 난다"
+                "마지막 반복에서 예외가 난다",
+                "모든 요소를 정상으로 읽는다",
+                "마지막 요소를 읽지 못한다"
               ],
               answer: 0,
               explain: "..는 끝을 포함하므로 i가 size까지 간다. 0 until list.size 나 list.indices 를 쓴다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "5",
+                "10",
+                "0"
+              ],
+              answer: 0,
+              explain: "5..1은 빈 범위라 0개다. 역순은 downTo로 만든다.",
+              code: "println((5..1).count() + (5 downTo 1).count())"
             }
           ]
         },
@@ -1179,6 +1366,27 @@ for (int i = 1; i <= 3; i++) {
           ],
           pitfall: "무한 루프나 큰 작업을 Android 메인 스레드에서 실행하면 UI가 멈출 수 있다. 반복의 종료 조건을 확인한다.",
           practice: "데이터 탐색에서 첫 번째 일치 항목을 찾으면 break 또는 find를 사용한다.",
+          fill: `fun main() {
+    var count = 0
+    while (count < 3) {
+        count++
+    }
+    println(count)
+
+    var n = 10
+    do {
+        n++
+    } while (n < 5)
+    println(n)
+
+    «outer@» for (i in 1..3) {
+        for (j in 1..3) {
+            if (j == 2) «continue@outer»
+            if (i == 3) «break@outer»
+            println("$i,$j")
+        }
+    }
+}`,
           quiz: [
             {
               q: "do-while의 조건이 처음부터 false일 때 실행 횟수는?",
@@ -1193,12 +1401,28 @@ for (int i = 1; i <= 3; i++) {
             {
               q: "중첩 반복문 안에서 break@outer가 종료하는 것은?",
               options: [
-                "outer 라벨이 붙은 바깥 반복문",
+                "라벨이 붙은 반복문",
                 "가장 안쪽 반복문만",
-                "함수 전체"
+                "반복문을 감싼 함수 전체"
               ],
               answer: 0,
               explain: "라벨이 붙은 break는 그 라벨의 반복문을 끝낸다. 라벨이 없으면 가장 가까운 반복문만 끝난다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "11 21 31",
+                "11",
+                "11 13 21 23 31 33"
+              ],
+              answer: 0,
+              explain: "라벨이 없는 break는 안쪽 반복만 끝낸다. 바깥 반복은 계속된다.",
+              code: `for (i in 1..3) {
+    for (j in 1..3) {
+        if (j == 2) break
+        print("$i$j ")
+    }
+}`
             }
           ]
         },
@@ -1286,13 +1510,25 @@ Park`,
           ],
           pitfall: "inline forEach에서 라벨 없는 return은 바깥 함수를 종료할 수 있다. break/continue가 필요한 경우 일반 for가 명확하다.",
           practice: "리스트의 항목 개수와 인덱스를 표시하고 특정 항목만 건너뛴다.",
+          fill: `fun main() {
+    val names = listOf("Kim", "Lee", "Park")
+    for ((index, name) in names.«withIndex()») {
+        println("$index: $name")
+    }
+    for (i in names.«indices») print(names[i].first())
+    println()
+    names.forEach {
+        if (it == "Lee") «return@forEach»
+        println(it)
+    }
+}`,
           quiz: [
             {
               q: "names.forEach { if (it == \"Lee\") return@forEach; println(it) }의 출력은?",
               options: [
                 "Kim, Park",
-                "Kim",
-                "Lee"
+                "Kim, Lee",
+                "Lee, Park"
               ],
               answer: 0,
               explain: "return@forEach는 Lee에 대한 람다만 종료한다."
@@ -1419,6 +1655,21 @@ fun main() {
           ],
           pitfall: "블록 본문에서 반환 타입이 Int라면 마지막 줄만 적는 것으로는 값이 반환되지 않는다. Unit 함수에서 return은 생략 가능하다.",
           practice: "기존 Java 유틸리티 클래스의 static 함수를 Kotlin 최상위 함수로 옮길 수 있다.",
+          fill: `fun sum(a: Int, b: Int)«: Int» {
+    «return» a + b
+}
+
+fun multiply(a: Int, b: Int) «=» a * b
+
+fun log(message: String) {
+    println("[LOG] $message")
+}
+
+fun main() {
+    println(sum(2, 3))
+    println(multiply(2, 3))
+    log("done")
+}`,
           quiz: [
             {
               q: "fun sum(a: Int,b: Int): Int { a+b }는?",
@@ -1439,6 +1690,17 @@ fun main() {
               ],
               answer: 0,
               explain: "println의 결과 타입이 Unit이므로 식 본문 함수의 반환 타입도 Unit으로 추론된다."
+            },
+            {
+              q: "f()의 반환 타입은?",
+              options: [
+                "() -> Int",
+                "Int",
+                "Unit"
+              ],
+              answer: 0,
+              explain: "= 뒤의 중괄호는 블록이 아니라 람다다. 1을 돌려주려면 fun f() = 1로 쓴다.",
+              code: "fun f() = { 1 }"
             }
           ]
         },
@@ -1528,6 +1790,19 @@ Hello, Kim
           ],
           pitfall: "Java에서 Kotlin 함수의 named argument를 호출할 수 없다. Java용 오버로드가 필요하면 @JvmOverloads 사용을 검토한다.",
           practice: "Compose의 padding, color, text 등 여러 설정을 named argument로 전달하면 읽기 쉽다.",
+          fill: `fun greet(name: String = «"Guest"», count: Int = 1) {
+    repeat(count) { println("Hello, $name") }
+}
+
+fun total(«vararg» numbers: Int): Int = numbers.sum()
+
+fun main() {
+    greet()
+    greet(«count» = 2)
+    greet(count = 1, name = "Kim")
+    val nums = intArrayOf(1, 2, 3)
+    println(total(«*»nums, 4))
+}`,
           quiz: [
             {
               q: "greet(count = 2)는 무엇을 출력할까?",
@@ -1542,7 +1817,7 @@ Hello, Kim
             {
               q: "fun f(a: Int = 1, b: Int) 를 f(5)로 호출하면?",
               options: [
-                "컴파일 오류: 5는 a에 들어가고 b가 비어 있다",
+                "b에 넣을 값이 없어 컴파일 오류",
                 "a = 1, b = 5로 호출된다",
                 "a = 5, b = 0으로 호출된다"
               ],
@@ -1636,6 +1911,25 @@ name
           ],
           pitfall: "Nothing은 null이나 Unit과 다르다. 정상적으로 반환하는 값이 없음을 타입 체계에서 표현한다.",
           practice: "필수 환경 설정이 없을 때 명확한 예외로 실패하도록 처리한다.",
+          fill: `fun describe(n: Int) = "Int: $n"
+fun describe(s: String) = "String: $s"
+
+fun fail(message: String): «Nothing» =
+    throw IllegalStateException(message)
+
+fun requireName(name: String?): String =
+    name ?: fail("이름 필요")
+
+«infix» fun Int.plusTwice(other: Int) = this + other * 2
+
+fun main() {
+    println(describe(1))
+    println(describe("a"))
+    println(requireName("Kim"))
+    val pair = "name" «to» "Kim"
+    println(pair.first)
+    println(1 plusTwice 3)
+}`,
           quiz: [
             {
               q: "Nothing 반환 함수는 정상적으로 값을 돌려줄 수 있나?",
@@ -1765,6 +2059,30 @@ age 값은 음수일 수 없다`,
           ],
           pitfall: "최상위 함수에 너무 일반적인 이름을 붙이면 프로젝트 전체 자동완성에 섞인다. 특정 타입에 붙는 동작이면 확장 함수로, 한 파일에서만 쓰면 private으로 둔다. require의 메시지는 람다라서 실패할 때만 계산된다.",
           practice: "Fragment의 requireContext(), requireArguments()가 같은 관례다. 필수 Intent extra는 val id = requireNotNull(intent.getStringExtra(\"id\")) { \"id 누락\" } 으로 받는다.",
+          fill: `fun maskEmail(email: String): String {
+    «require»(email.contains("@")) { "이메일 형식이 아님: $email" }
+    val «(id, domain)» = email.split("@")
+    return id.take(2) + "***@" + domain
+}
+
+fun register(name: String?, age: Int): String {
+    fun validate(value: Int, label: String) {
+        require(value >= 0) { "$label 값은 음수일 수 없다" }
+    }
+    validate(age, "age")
+    val safeName = «requireNotNull»(name) { "name 필수" }
+    return "$safeName($age)"
+}
+
+fun main() {
+    println(maskEmail("kotlin@example.com"))
+    println(register("Kim", 30))
+    try {
+        register("Lee", -1)
+    } catch (e: IllegalArgumentException) {
+        println(e.message)
+    }
+}`,
           quiz: [
             {
               q: "require(false) { \"x\" } 가 던지는 예외는?",

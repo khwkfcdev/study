@@ -12,44 +12,6 @@
 inline fun · noinline · crossinline · non-local return
 ~~~
 
-### 개념 정리
-
-고차 함수를 호출하면 보통 람다가 객체로 만들어진다. inline 함수는 컴파일러가 호출 지점에 함수 본문과 람다 본문을 그대로 펼쳐 넣어 이 할당과 호출 비용을 없앤다. 람다가 펼쳐지므로 그 안의 return이 바깥 함수를 끝낼 수 있다(non-local return). noinline은 특정 람다 매개변수만 펼치지 않게 해서 변수에 저장하거나 다른 함수에 넘길 수 있게 한다. crossinline은 람다를 다른 람다나 객체 안에서 호출해야 할 때 붙이며, 그 람다에서는 non-local return이 금지된다.
-
-#### 수식어 정리
-
-| 수식어 | 붙는 곳 | 효과 |
-| --- | --- | --- |
-| `inline` | 함수 | 함수 본문과 람다 본문을 호출하는 곳에 복사한다 |
-| `noinline` | 람다 매개변수 | 이 람다는 복사하지 않는다. 변수에 담거나 넘길 수 있다 |
-| `crossinline` | 람다 매개변수 | 복사하되 그 안에서 바깥 함수를 끝내는 return을 금지한다 |
-| `reified` | 타입 매개변수 | 호출하는 곳의 실제 타입을 본문에 써 넣는다 |
-
-#### 얻는 것과 치르는 것
-
-| 얻는 것 | 치르는 것 |
-| --- | --- |
-| 람다 객체가 만들어지지 않는다 | 호출하는 곳마다 코드가 복사되어 바이트코드가 커진다 |
-| 람다 안에서 바깥 함수를 return으로 끝낼 수 있다 | public inline 함수는 private 멤버를 쓸 수 없다 |
-| reified 타입 매개변수를 쓸 수 있다 | 라이브러리의 inline 함수를 고치면 쓰는 쪽도 다시 컴파일해야 한다 |
-| 기본 타입 인자가 박싱되지 않는다 | 스택 트레이스의 줄 번호가 덜 직관적이다 |
-
-#### 써야 할 때와 쓰지 말아야 할 때
-
-- 쓴다: 람다를 받는 작고 자주 불리는 함수, reified가 필요한 함수.
-- 쓰지 않는다: 람다를 받지 않는 일반 함수(컴파일러가 경고한다), 본문이 긴 함수.
-- 표준 라이브러리의 `forEach`, `map`, `filter`, `let`, `apply`, `use`, `repeat`, `measureTimeMillis`가 모두 inline이다. 그래서 이 함수들 안에서 suspend 함수를 부르거나 바깥 함수를 return으로 끝낼 수 있다. `synchronized`도 inline이지만 그 안에서 suspend 함수를 부르면 컴파일 오류다.
-
-#### 왜 forEach 안에서는 suspend 호출이 되나
-
-~~~kotlin
-suspend fun loadAll(ids: List<Int>) {
-    ids.forEach { load(it) }     // forEach가 inline이라 for 문과 같은 코드가 된다
-}
-~~~
-
-- inline이 아닌 함수에 넘긴 람다는 별도 객체라서 suspend 함수를 부를 수 없다.
-
 ### Java
 
 ~~~java
@@ -115,6 +77,44 @@ fun main() {
 4. crossinline task는 Runnable 안에서 호출되므로 non-local return이 금지됨
 5. noinline callback은 펼쳐지지 않고 함수 값으로 전달됨
 
+### 개념 정리
+
+고차 함수를 호출하면 보통 람다가 객체로 만들어진다. inline 함수는 컴파일러가 호출 지점에 함수 본문과 람다 본문을 그대로 펼쳐 넣어 이 할당과 호출 비용을 없앤다. 람다가 펼쳐지므로 그 안의 return이 바깥 함수를 끝낼 수 있다(non-local return). noinline은 특정 람다 매개변수만 펼치지 않게 해서 변수에 저장하거나 다른 함수에 넘길 수 있게 한다. crossinline은 람다를 다른 람다나 객체 안에서 호출해야 할 때 붙이며, 그 람다에서는 non-local return이 금지된다.
+
+#### 수식어 정리
+
+| 수식어 | 붙는 곳 | 효과 |
+| --- | --- | --- |
+| `inline` | 함수 | 함수 본문과 람다 본문을 호출하는 곳에 복사한다 |
+| `noinline` | 람다 매개변수 | 이 람다는 복사하지 않는다. 변수에 담거나 넘길 수 있다 |
+| `crossinline` | 람다 매개변수 | 복사하되 그 안에서 바깥 함수를 끝내는 return을 금지한다 |
+| `reified` | 타입 매개변수 | 호출하는 곳의 실제 타입을 본문에 써 넣는다 |
+
+#### 얻는 것과 치르는 것
+
+| 얻는 것 | 치르는 것 |
+| --- | --- |
+| 람다 객체가 만들어지지 않는다 | 호출하는 곳마다 코드가 복사되어 바이트코드가 커진다 |
+| 람다 안에서 바깥 함수를 return으로 끝낼 수 있다 | public inline 함수는 private 멤버를 쓸 수 없다 |
+| reified 타입 매개변수를 쓸 수 있다 | 라이브러리의 inline 함수를 고치면 쓰는 쪽도 다시 컴파일해야 한다 |
+| 기본 타입 인자가 박싱되지 않는다 | 스택 트레이스의 줄 번호가 덜 직관적이다 |
+
+#### 써야 할 때와 쓰지 말아야 할 때
+
+- 쓴다: 람다를 받는 작고 자주 불리는 함수, reified가 필요한 함수.
+- 쓰지 않는다: 람다를 받지 않는 일반 함수(컴파일러가 경고한다), 본문이 긴 함수.
+- 표준 라이브러리의 `forEach`, `map`, `filter`, `let`, `apply`, `use`, `repeat`, `measureTimeMillis`가 모두 inline이다. 그래서 이 함수들 안에서 suspend 함수를 부르거나 바깥 함수를 return으로 끝낼 수 있다. `synchronized`도 inline이지만 그 안에서 suspend 함수를 부르면 컴파일 오류다.
+
+#### 왜 forEach 안에서는 suspend 호출이 되나
+
+~~~kotlin
+suspend fun loadAll(ids: List<Int>) {
+    ids.forEach { load(it) }     // forEach가 inline이라 for 문과 같은 코드가 된다
+}
+~~~
+
+- inline이 아닌 함수에 넘긴 람다는 별도 객체라서 suspend 함수를 부를 수 없다.
+
 ### 주의할 점
 
 inline은 람다를 받는 작은 함수에만 의미가 있다. 큰 함수를 inline하면 호출 지점마다 복사되어 바이트코드가 커진다. non-local return으로 빠져나가면 람다 호출 뒤의 정리 코드가 실행되지 않으므로, 반드시 실행돼야 하는 코드는 try-finally에 둔다.
@@ -123,17 +123,57 @@ inline은 람다를 받는 작은 함수에만 의미가 있다. 큰 함수를 i
 
 직접 inline을 쓸 일은 측정, 로깅, 트랜잭션 래퍼나 reified 헬퍼 정도다. 표준 컬렉션 함수가 inline이라 for 문과 비용이 비슷하다는 점을 아는 것이 더 중요하다.
 
+### 직접 써 보기
+
+~~~kotlin
+____ fun logged(label: String, block: () -> Unit) {
+    println("$label 시작")
+    block()
+    println("$label 끝")
+}
+
+inline fun later(____ task: () -> Unit): Runnable =
+    Runnable { task() }
+
+inline fun keep(____ callback: () -> Unit): () -> Unit =
+    callback
+
+fun find(items: List<Int>): String {
+    logged("검색") {
+        for (n in items) if (n > 2) ____ "찾음: $n"
+    }
+    return "없음"
+}
+
+fun main() {
+    println(find(listOf(1, 2, 3)))
+    logged("작업") { println("실행") }
+    later { println("나중에 실행") }.run()
+    val saved = keep { println("보관된 람다") }
+    saved()
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `inline`
+2. `crossinline`
+3. `noinline`
+4. `return`
+
+</details>
+
 ### 확인 문제
 
 **문제 1.** inline 함수에 넘긴 람다 안에서 라벨 없는 return을 쓰면?
 
-- 람다를 호출한 바깥 함수가 종료된다
+- 바깥 함수가 종료된다
 - 람다만 종료된다
 - 항상 컴파일 오류가 난다
 
 <details><summary>정답과 해설</summary>
 
-**람다를 호출한 바깥 함수가 종료된다**
+**바깥 함수가 종료된다**
 
 람다 본문이 바깥 함수 안에 펼쳐지므로 return이 바깥 함수를 끝낸다.
 
@@ -174,50 +214,6 @@ inline의 이득은 람다 객체를 없애는 데서 나온다. 일반 함수 �
 ~~~text
 val value by lazy { ... } · Delegates.observable · class Impl(delegate: I) : I by delegate
 ~~~
-
-### 개념 정리
-
-by는 구현이나 프로퍼티 접근을 다른 객체에 위임한다. lazy는 최초 접근 시 값을 계산한다. observable은 프로퍼티 변경 뒤 콜백을 호출한다. 클래스 위임은 인터페이스 메서드 구현을 지정한 객체로 전달하도록 컴파일러가 코드를 생성한다.
-
-#### by의 두 가지 쓰임
-
-| 종류 | 문법 | 컴파일러가 하는 일 |
-| --- | --- | --- |
-| 클래스 위임 | `class A(b: B) : I by b` | I의 모든 메서드를 b로 넘기는 코드를 만든다 |
-| 프로퍼티 위임 | `val x by delegate` | x의 읽기와 쓰기를 delegate의 getValue, setValue 호출로 바꾼다 |
-
-#### 표준 라이브러리의 프로퍼티 위임
-
-| 위임 | 동작 |
-| --- | --- |
-| `lazy { }` | 처음 읽을 때 계산하고 이후에는 저장된 값. val에만 |
-| `Delegates.observable(초기값) { prop, old, new -> }` | 값이 바뀐 뒤 콜백 |
-| `Delegates.vetoable(초기값) { prop, old, new -> 허용여부 }` | false를 돌려주면 변경을 거부 |
-| `Delegates.notNull<Int>()` | 기본 타입에 쓰는 lateinit 대용 |
-| `by map` | 프로퍼티 이름을 키로 Map에서 읽기 |
-| `by this::other` | 다른 프로퍼티에 그대로 넘기기(이름을 바꿀 때 호환용) |
-
-#### Android에서 보는 위임
-
-`by viewModels()`, `by activityViewModels()`, `by navArgs()`, `by remember { mutableStateOf(0) }`, `by preferencesDataStore("settings")`, `by lazy { }`.
-
-#### 클래스 위임
-
-~~~kotlin
-class CountingSet<T>(
-    private val inner: MutableSet<T> = mutableSetOf()
-) : MutableSet<T> by inner {
-    var addCount = 0
-    override fun add(element: T): Boolean {     // 필요한 것만 재정의
-        addCount++
-        return inner.add(element)
-    }
-}
-~~~
-
-- 상속 없이 기존 구현을 재사용하는 방법이다. final 클래스에도 쓸 수 있다.
-- 인터페이스에만 쓸 수 있다. 클래스에는 `by`를 쓸 수 없다.
-- 상속과 다른 점: 위임받은 객체가 내부에서 자기 메서드를 부를 때는 재정의한 메서드가 불리지 않는다. 위 예에서 `addAll`은 `inner.addAll`로 넘어가므로 addCount가 늘지 않는다.
 
 ### Java
 
@@ -283,6 +279,50 @@ Kim -> Lee
 3. 두 번째 접근은 저장된 값을 반환
 4. name에 대입할 때마다 observable 콜백이 이전 값과 새 값을 받음
 
+### 개념 정리
+
+by는 구현이나 프로퍼티 접근을 다른 객체에 위임한다. lazy는 최초 접근 시 값을 계산한다. observable은 프로퍼티 변경 뒤 콜백을 호출한다. 클래스 위임은 인터페이스 메서드 구현을 지정한 객체로 전달하도록 컴파일러가 코드를 생성한다.
+
+#### by의 두 가지 쓰임
+
+| 종류 | 문법 | 컴파일러가 하는 일 |
+| --- | --- | --- |
+| 클래스 위임 | `class A(b: B) : I by b` | I의 모든 메서드를 b로 넘기는 코드를 만든다 |
+| 프로퍼티 위임 | `val x by delegate` | x의 읽기와 쓰기를 delegate의 getValue, setValue 호출로 바꾼다 |
+
+#### 표준 라이브러리의 프로퍼티 위임
+
+| 위임 | 동작 |
+| --- | --- |
+| `lazy { }` | 처음 읽을 때 계산하고 이후에는 저장된 값. val에만 |
+| `Delegates.observable(초기값) { prop, old, new -> }` | 값이 바뀐 뒤 콜백 |
+| `Delegates.vetoable(초기값) { prop, old, new -> 허용여부 }` | false를 돌려주면 변경을 거부 |
+| `Delegates.notNull<Int>()` | 기본 타입에 쓰는 lateinit 대용 |
+| `by map` | 프로퍼티 이름을 키로 Map에서 읽기 |
+| `by this::other` | 다른 프로퍼티에 그대로 넘기기(이름을 바꿀 때 호환용) |
+
+#### Android에서 보는 위임
+
+`by viewModels()`, `by activityViewModels()`, `by navArgs()`, `by remember { mutableStateOf(0) }`, `by preferencesDataStore("settings")`, `by lazy { }`.
+
+#### 클래스 위임
+
+~~~kotlin
+class CountingSet<T>(
+    private val inner: MutableSet<T> = mutableSetOf()
+) : MutableSet<T> by inner {
+    var addCount = 0
+    override fun add(element: T): Boolean {     // 필요한 것만 재정의
+        addCount++
+        return inner.add(element)
+    }
+}
+~~~
+
+- 상속 없이 기존 구현을 재사용하는 방법이다. final 클래스에도 쓸 수 있다.
+- 인터페이스에만 쓸 수 있다. 클래스에는 `by`를 쓸 수 없다.
+- 상속과 다른 점: 위임받은 객체가 내부에서 자기 메서드를 부를 때는 재정의한 메서드가 불리지 않는다. 위 예에서 `addAll`은 `inner.addAll`로 넘어가므로 addCount가 늘지 않는다.
+
 ### 주의할 점
 
 lazy 기본 모드는 JVM에서 동기화되지만 내부 값의 스레드 안전까지 보장하지 않는다. observable은 상태 스트림과 다르다.
@@ -290,6 +330,48 @@ lazy 기본 모드는 JVM에서 동기화되지만 내부 값의 스레드 안�
 ### Android 실무에서는
 
 ViewModel의 지연 생성과 간단한 인터페이스 구현 위임에 활용한다.
+
+### 직접 써 보기
+
+~~~kotlin
+import kotlin.properties.Delegates
+
+interface Logger { fun log(s: String) }
+class ConsoleLogger : Logger {
+    override fun log(s: String) = println("LOG: $s")
+}
+
+class Service(logger: Logger) : ____ {
+    fun work() = log("작업 완료")
+}
+
+class Profile {
+    val config: String by ____ {
+        println("config 계산")
+        "설정값"
+    }
+    var name: String by Delegates.____("없음") { _, old, new ->
+        println("$old -> $new")
+    }
+}
+
+fun main() {
+    Service(ConsoleLogger()).work()
+    val profile = Profile()
+    println(profile.config)
+    println(profile.config)
+    profile.name = "Kim"
+    profile.name = "Lee"
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `Logger by logger`
+2. `lazy`
+3. `observable`
+
+</details>
 
 ### 확인 문제
 
@@ -309,15 +391,38 @@ ViewModel의 지연 생성과 간단한 인터페이스 구현 위임에 활용�
 
 **문제 2.** class Service(logger: Logger) : Logger by logger 는 Java의 무엇을 대체하는가?
 
-- 모든 메서드를 필드 객체에 그대로 전달하는 래퍼 코드
-- 클래스 상속
-- 리플렉션 프록시
+- 메서드를 필드에 전달하는 래퍼
+- 구현체를 그대로 상속하는 클래스
+- 리플렉션으로 만든 프록시 객체
 
 <details><summary>정답과 해설</summary>
 
-**모든 메서드를 필드 객체에 그대로 전달하는 래퍼 코드**
+**메서드를 필드에 전달하는 래퍼**
 
 컴파일러가 인터페이스의 각 메서드를 logger에 전달하는 코드를 만들어 준다. 필요한 메서드만 override하면 데코레이터가 된다.
+
+</details>
+
+**문제 3.** 출력은?
+
+~~~kotlin
+val x by lazy {
+    print("계산 ")
+    1
+}
+print("시작 ")
+println(x + x)
+~~~
+
+- 시작 계산 2
+- 계산 시작 2
+- 시작 계산 계산 2
+
+<details><summary>정답과 해설</summary>
+
+**시작 계산 2**
+
+처음 읽을 때 한 번만 계산하고 두 번째부터는 저장된 값을 쓴다.
 
 </details>
 
@@ -328,52 +433,6 @@ ViewModel의 지연 생성과 간단한 인터페이스 구현 위임에 활용�
 ~~~text
 operator fun getValue(thisRef: Any?, property: KProperty<*>): T · operator fun setValue(...) · val x by map
 ~~~
-
-### 개념 정리
-
-val x by d 라고 쓰면 컴파일러는 x를 읽을 때 d.getValue(this, ::x)를, 쓸 때 d.setValue(this, ::x, 값)을 호출하도록 바꾼다. thisRef는 프로퍼티를 가진 객체, property는 프로퍼티의 이름 같은 메타데이터다. 따라서 이 두 연산자 함수를 가진 객체는 무엇이든 위임 대상이 될 수 있다. 표준 라이브러리가 Map에 대한 getValue를 제공하므로 by map으로 프로퍼티 이름을 키로 삼아 값을 읽을 수 있다.
-
-#### 규약
-
-~~~kotlin
-operator fun getValue(thisRef: Owner?, property: KProperty<*>): T
-operator fun setValue(thisRef: Owner?, property: KProperty<*>, value: T)
-~~~
-
-| 매개변수 | 내용 |
-| --- | --- |
-| `thisRef` | 프로퍼티를 가진 객체. 타입을 좁혀 쓸 수 있는 곳을 제한할 수 있다(`thisRef: Fragment`) |
-| `property` | 프로퍼티의 메타데이터. `property.name`으로 이름을 얻는다 |
-| `value` | 대입하려는 값 |
-
-- 인터페이스로 구현해도 된다: `ReadOnlyProperty<Owner, T>`, `ReadWriteProperty<Owner, T>`
-- 함수 안의 지역 변수에도 쓸 수 있다: `val config by lazy { load() }`
-
-#### 컴파일 결과로 이해하기
-
-~~~kotlin
-class Form {
-    var email: String by Trimmed()
-}
-// 위 코드는 대략 아래처럼 바뀐다
-class Form {
-    private val email$delegate = Trimmed()
-    var email: String
-        get() = email$delegate.getValue(this, ::email)
-        set(value) = email$delegate.setValue(this, ::email, value)
-}
-~~~
-
-#### 직접 만들 만한 것
-
-| 위임 | 사용 모습 |
-| --- | --- |
-| SharedPreferences 값 | `var token: String by prefs.string("token")` |
-| Fragment 인자 | `val photoId: Long by argument("photoId")` |
-| 값 검증·정리 | `var email: String by Trimmed()` |
-| 변경 기록 | `var state by logged(initial)` |
-
-- 같은 getter/setter 코드가 여러 프로퍼티에 반복될 때 위임으로 뽑는다. 한두 군데면 커스텀 접근자로 충분하다.
 
 ### Java
 
@@ -439,6 +498,52 @@ localhost:8080
 3. form.email 읽기는 getValue 호출
 4. by map은 프로퍼티 이름을 키로 Map에서 값을 꺼냄
 
+### 개념 정리
+
+val x by d 라고 쓰면 컴파일러는 x를 읽을 때 d.getValue(this, ::x)를, 쓸 때 d.setValue(this, ::x, 값)을 호출하도록 바꾼다. thisRef는 프로퍼티를 가진 객체, property는 프로퍼티의 이름 같은 메타데이터다. 따라서 이 두 연산자 함수를 가진 객체는 무엇이든 위임 대상이 될 수 있다. 표준 라이브러리가 Map에 대한 getValue를 제공하므로 by map으로 프로퍼티 이름을 키로 삼아 값을 읽을 수 있다.
+
+#### 규약
+
+~~~kotlin
+operator fun getValue(thisRef: Owner?, property: KProperty<*>): T
+operator fun setValue(thisRef: Owner?, property: KProperty<*>, value: T)
+~~~
+
+| 매개변수 | 내용 |
+| --- | --- |
+| `thisRef` | 프로퍼티를 가진 객체. 타입을 좁혀 쓸 수 있는 곳을 제한할 수 있다(`thisRef: Fragment`) |
+| `property` | 프로퍼티의 메타데이터. `property.name`으로 이름을 얻는다 |
+| `value` | 대입하려는 값 |
+
+- 인터페이스로 구현해도 된다: `ReadOnlyProperty<Owner, T>`, `ReadWriteProperty<Owner, T>`
+- 함수 안의 지역 변수에도 쓸 수 있다: `val config by lazy { load() }`
+
+#### 컴파일 결과로 이해하기
+
+~~~kotlin
+class Form {
+    var email: String by Trimmed()
+}
+// 위 코드는 대략 아래처럼 바뀐다
+class Form {
+    private val email$delegate = Trimmed()
+    var email: String
+        get() = email$delegate.getValue(this, ::email)
+        set(value) = email$delegate.setValue(this, ::email, value)
+}
+~~~
+
+#### 직접 만들 만한 것
+
+| 위임 | 사용 모습 |
+| --- | --- |
+| SharedPreferences 값 | `var token: String by prefs.string("token")` |
+| Fragment 인자 | `val photoId: Long by argument("photoId")` |
+| 값 검증·정리 | `var email: String by Trimmed()` |
+| 변경 기록 | `var state by logged(initial)` |
+
+- 같은 getter/setter 코드가 여러 프로퍼티에 반복될 때 위임으로 뽑는다. 한두 군데면 커스텀 접근자로 충분하다.
+
 ### 주의할 점
 
 by map은 키가 없으면 NoSuchElementException, 타입이 다르면 ClassCastException이 접근하는 순간에 난다. 위임 객체는 프로퍼티마다 하나씩 만들어지므로 프로퍼티가 아주 많은 클래스에서는 메모리 비용을 따져 본다.
@@ -446,6 +551,47 @@ by map은 키가 없으면 NoSuchElementException, 타입이 다르면 ClassCast
 ### Android 실무에서는
 
 private val viewModel: MainViewModel by viewModels(), private val args: DetailFragmentArgs by navArgs(), var count by remember { mutableStateOf(0) } 를 읽을 때 오른쪽 객체의 getValue와 setValue가 호출된다고 이해하면 된다.
+
+### 직접 써 보기
+
+~~~kotlin
+import kotlin.reflect.KProperty
+
+class Trimmed(private var value: String = "") {
+    ____(thisRef: Any?, property: KProperty<*>): String = value
+    ____(thisRef: Any?, property: KProperty<*>, newValue: String) {
+        println("${property.name} 변경")
+        value = newValue.trim()
+    }
+}
+
+class Form {
+    var email: String ____ Trimmed()
+    var nickname: String by Trimmed("guest")
+}
+
+class Config(map: Map<String, Any?>) {
+    val host: String ____
+    val port: Int by map
+}
+
+fun main() {
+    val form = Form()
+    form.email = "  a@b.c  "
+    println("[${form.email}] ${form.nickname}")
+    val config = Config(mapOf("host" to "localhost", "port" to 8080))
+    println("${config.host}:${config.port}")
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `operator fun getValue`
+2. `operator fun setValue`
+3. `by`
+4. `by map`
+
+</details>
 
 ### 확인 문제
 

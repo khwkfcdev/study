@@ -24,7 +24,7 @@ KA.store = (function () {
 
   const blank = () => ({
     version: 2, updatedAt: 0,
-    done: {}, quiz: {}, notes: {}, bookmarks: {}, drafts: {}, projects: {},
+    done: {}, quiz: {}, fills: {}, notes: {}, bookmarks: {}, drafts: {}, projects: {},
     last: "", theme: "auto", codeMode: "both"
   });
 
@@ -37,6 +37,9 @@ KA.store = (function () {
     s.updatedAt = Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
     for (const [id, v] of Object.entries(isObject(raw.done) ? raw.done : {})) {
       if (topics.has(id) && v) s.done[id] = Number.isFinite(v) ? v : Date.now();
+    }
+    for (const [id, v] of Object.entries(isObject(raw.fills) ? raw.fills : {})) {
+      if (topics.has(id) && v) s.fills[id] = Number.isFinite(v) ? v : Date.now();
     }
     for (const [key, v] of Object.entries(isObject(raw.quiz) ? raw.quiz : {})) {
       const [id, n] = key.split("#");
@@ -194,7 +197,9 @@ KA.store = (function () {
     let passed = 0, read = 0, right = 0, tried = 0;
     for (const id of order) { const s = topicStatus(id); if (s.passed) passed++; else if (s.mark === "read") read++; }
     for (const r of Object.values(state.quiz)) { tried++; if (r.right) right++; }
-    return { total: order.length, passed, read, quizTried: tried, quizRight: right };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const solvedToday = Object.values(state.quiz).filter((r) => r.last >= today.getTime()).length;
+    return { total: order.length, passed, read, quizTried: tried, quizRight: right, filled: Object.keys(state.fills).length, solvedToday };
   }
   function lessonProgress(lessonId) {
     const list = lessons.get(lessonId).lesson.topics.map((t) => topicStatus(t.id).mark);
@@ -216,8 +221,10 @@ KA.store = (function () {
     const right = topic.quiz[n].answer === choice;
     const key = quizKey(id, n), now = Date.now();
     const prev = state.quiz[key] || { box: 0, ok: 0, ng: 0 };
-    const box = right ? Math.min(5, prev.box + 1) : 0;
-    state.quiz[key] = { box, due: now + INTERVALS[box] * DAY, last: now, ok: prev.ok + (right ? 1 : 0), ng: prev.ng + (right ? 0 : 1), right, pick: choice };
+    // 복습할 때가 되기 전에 다시 맞힌 것은 연습일 뿐이다. 간격은 늘리지 않는다.
+    const early = right && prev.box > 0 && prev.due > now;
+    const box = early ? prev.box : right ? Math.min(5, prev.box + 1) : 0;
+    state.quiz[key] = { box, due: early ? prev.due : now + INTERVALS[box] * DAY, last: now, ok: prev.ok + (right ? 1 : 0), ng: prev.ng + (right ? 0 : 1), right, pick: choice };
     if (!state.done[id]) state.done[id] = now;
     save();
     return right;
@@ -235,6 +242,7 @@ KA.store = (function () {
     topicStatus, summary, lessonProgress, dueQuestions, nextTopic, answer, quizKey,
     // 마지막으로 본 화면만 기록한다. 학습 내용이 바뀐 것은 아니므로 동기화를 일으키지 않는다.
     touchLast(hash) { if (state.last !== hash) { state.last = hash; persist(); } },
+    markFilled(id) { state.fills[id] = Date.now(); if (!state.done[id]) state.done[id] = Date.now(); save(); },
     markRead(id, on = true) { if (on) state.done[id] = state.done[id] || Date.now(); else delete state.done[id]; save(); },
     replace(next) { state = next; writable = true; if (status === "readonly") status = "local"; notice = ""; save(); },
     reset() { const keep = { theme: state.theme, codeMode: state.codeMode }; state = Object.assign(blank(), keep); writable = true; if (status === "readonly") status = "local"; notice = ""; save(); },

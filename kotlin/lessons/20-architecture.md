@@ -1,4 +1,4 @@
-# 19강. MVVM, UDF, 상태 설계
+# 20강. MVVM, UDF, 상태 설계
 
 > ViewModel, Repository, UiState가 어떻게 연결되는지와 오류를 화면 상태로 바꾸는 방법을 다룹니다.
 
@@ -11,54 +11,6 @@
 ~~~text
 UiState · ViewModel · StateFlow · Event
 ~~~
-
-### 개념 정리
-
-UI는 상태를 읽고 사용자의 이벤트를 보낸다. ViewModel은 이벤트를 처리하고 상태를 갱신한다. Repository는 데이터 획득의 계약을 추상화한다. UDF는 단방향 흐름인 상태 아래로, 이벤트 위로의 구조다. 화면 책임을 분리하면 테스트와 수명 관리가 쉬워진다.
-
-#### 계층과 책임
-
-| 계층 | 구성 요소 | 책임 |
-| --- | --- | --- |
-| UI | Composable, Fragment | 상태를 그리고 사용자 동작을 전달한다 |
-| ViewModel | `StateFlow<UiState>`와 이벤트 함수 | 화면 로직을 처리하고 상태를 보관한다 |
-| Domain(선택) | UseCase | 여러 화면이 함께 쓰는 규칙 |
-| Data | Repository, DataSource(Room, Retrofit) | 데이터 출처를 조정하고 캐시한다 |
-
-- 의존은 한 방향이다: UI → ViewModel → (UseCase) → Repository. 아래 계층은 위 계층을 모른다.
-
-#### 단방향 데이터 흐름 한 바퀴
-
-- 화면이 `uiState`를 수집해 그린다.
-- 사용자가 동작하면 화면이 ViewModel의 함수를 부른다.
-- ViewModel이 Repository를 호출하고 결과로 상태를 갱신한다.
-- 새 상태가 방출되어 화면이 다시 그려진다.
-
-#### ViewModel이 하는 것과 하지 않는 것
-
-| 한다 | 하지 않는다 |
-| --- | --- |
-| `viewModelScope`에서 코루틴을 시작한다 | Activity, Fragment, View, Context를 필드로 갖는다 |
-| 읽기 전용 `StateFlow`를 노출한다 | `MutableStateFlow`를 밖에 내보낸다 |
-| 일반 함수로 사용자 동작을 받는다 | 화면에 suspend 함수를 노출한다 |
-| 의존성을 생성자로 받는다 | 안에서 Repository를 직접 만든다 |
-
-- 문자열 리소스가 필요하면 상태에 리소스 ID(`@StringRes Int`)를 담고 화면에서 문자열로 바꾼다.
-
-#### ViewModel의 수명
-
-- 화면 회전 같은 구성 변경에서는 유지된다.
-- 화면이 완전히 끝나면(finish, 백스택에서 제거) `onCleared`가 불리고 `viewModelScope`가 취소된다.
-- 프로세스가 종료되면 사라진다. 복원해야 하는 값은 `SavedStateHandle`에 둔다.
-- 범위는 Activity, Fragment, Navigation의 백스택 항목 중 하나다.
-
-#### 용어 정리
-
-| 용어 | 뜻 |
-| --- | --- |
-| MVVM | View, ViewModel, Model로 역할을 나누는 구조 |
-| UDF | 상태는 아래로, 이벤트는 위로 흐르게 하는 규칙 |
-| MVI | UDF에 더해 사용자 동작을 sealed 타입으로, 상태를 객체 하나로 다루는 방식 |
 
 ### Java
 
@@ -112,6 +64,54 @@ class ProfileViewModel(
 4. update와 copy로 필요한 필드만 바꾼 새 객체를 생성
 5. 화면을 나가면 viewModelScope가 취소되어 요청이 정리됨
 
+### 개념 정리
+
+UI는 상태를 읽고 사용자의 이벤트를 보낸다. ViewModel은 이벤트를 처리하고 상태를 갱신한다. Repository는 데이터 획득의 계약을 추상화한다. UDF는 단방향 흐름인 상태 아래로, 이벤트 위로의 구조다. 화면 책임을 분리하면 테스트와 수명 관리가 쉬워진다.
+
+#### 계층과 책임
+
+| 계층 | 구성 요소 | 책임 |
+| --- | --- | --- |
+| UI | Composable, Fragment | 상태를 그리고 사용자 동작을 전달한다 |
+| ViewModel | `StateFlow<UiState>`와 이벤트 함수 | 화면 로직을 처리하고 상태를 보관한다 |
+| Domain(선택) | UseCase | 여러 화면이 함께 쓰는 규칙 |
+| Data | Repository, DataSource(Room, Retrofit) | 데이터 출처를 조정하고 캐시한다 |
+
+- 의존은 한 방향이다: UI → ViewModel → (UseCase) → Repository. 아래 계층은 위 계층을 모른다.
+
+#### 단방향 데이터 흐름 한 바퀴
+
+- 화면이 `uiState`를 수집해 그린다.
+- 사용자가 동작하면 화면이 ViewModel의 함수를 부른다.
+- ViewModel이 Repository를 호출하고 결과로 상태를 갱신한다.
+- 새 상태가 방출되어 화면이 다시 그려진다.
+
+#### ViewModel이 하는 것과 하지 않는 것
+
+| 한다 | 하지 않는다 |
+| --- | --- |
+| `viewModelScope`에서 코루틴을 시작한다 | Activity, Fragment, View, Context를 필드로 갖는다 |
+| 읽기 전용 `StateFlow`를 노출한다 | `MutableStateFlow`를 밖에 내보낸다 |
+| 일반 함수로 사용자 동작을 받는다 | 화면에 suspend 함수를 노출한다 |
+| 의존성을 생성자로 받는다 | 안에서 Repository를 직접 만든다 |
+
+- 문자열 리소스가 필요하면 상태에 리소스 ID(`@StringRes Int`)를 담고 화면에서 문자열로 바꾼다.
+
+#### ViewModel의 수명
+
+- 화면 회전 같은 구성 변경에서는 유지된다.
+- 화면이 완전히 끝나면(finish, 백스택에서 제거) `onCleared`가 불리고 `viewModelScope`가 취소된다.
+- 프로세스가 종료되면 사라진다. 복원해야 하는 값은 `SavedStateHandle`에 둔다.
+- 범위는 Activity, Fragment, Navigation의 백스택 항목 중 하나다.
+
+#### 용어 정리
+
+| 용어 | 뜻 |
+| --- | --- |
+| MVVM | View, ViewModel, Model로 역할을 나누는 구조 |
+| UDF | 상태는 아래로, 이벤트는 위로 흐르게 하는 규칙 |
+| MVI | UDF에 더해 사용자 동작을 sealed 타입으로, 상태를 객체 하나로 다루는 방식 |
+
 ### 주의할 점
 
 ViewModel에 Activity/Fragment View 참조를 보관하지 않는다. ViewModel도 프로세스 종료 후 자동으로 모든 데이터를 복원하지 않는다.
@@ -119,6 +119,48 @@ ViewModel에 Activity/Fragment View 참조를 보관하지 않는다. ViewModel�
 ### Android 실무에서는
 
 카메라 사진 목록 앱에서 항목 loading/success/error 상태를 ViewModel로 관리한다.
+
+### 직접 써 보기
+
+~~~kotlin
+data class ProfileUiState(
+    val isLoading: Boolean = false,
+    val user: User? = null,
+    val errorMessage: String? = null
+)
+
+class ProfileViewModel(
+    private val repository: UserRepository
+) : ViewModel() {
+    private val _uiState = ____(ProfileUiState(isLoading = true))
+    val uiState: StateFlow<ProfileUiState> = _uiState.____()
+
+    init { load() }
+
+    fun load() {
+        ____.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val user = repository.getUser()
+                _uiState.update { it.copy(isLoading = false, user = user) }
+            } catch (e: IOException) {
+                _uiState.update { it.copy(isLoading = false, errorMessage = "네트워크 오류") }
+            } catch (e: ____) {
+                _uiState.update { it.copy(isLoading = false, errorMessage = "서버 오류") }
+            }
+        }
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `MutableStateFlow`
+2. `asStateFlow`
+3. `viewModelScope`
+4. `HttpException`
+
+</details>
 
 ### 확인 문제
 
@@ -138,13 +180,13 @@ ViewModel에 Activity/Fragment View 참조를 보관하지 않는다. ViewModel�
 
 **문제 2.** ViewModel이 Activity나 View 참조를 필드로 가지면 안 되는 이유는?
 
-- ViewModel이 화면 재생성보다 오래 살아서 누수와 파괴된 뷰 접근이 생긴다
-- 컴파일 오류가 난다
+- ViewModel이 화면보다 오래 살아서
+- Activity가 ViewModel보다 오래 살아서
 - ViewModel은 메인 스레드에서 쓸 수 없다
 
 <details><summary>정답과 해설</summary>
 
-**ViewModel이 화면 재생성보다 오래 살아서 누수와 파괴된 뷰 접근이 생긴다**
+**ViewModel이 화면보다 오래 살아서**
 
 회전하면 Activity는 새로 만들어지지만 ViewModel은 유지된다. 옛 Activity를 붙잡고 있으면 메모리에서 해제되지 않는다.
 
@@ -157,6 +199,42 @@ ViewModel에 Activity/Fragment View 참조를 보관하지 않는다. ViewModel�
 ~~~text
 interface · constructor injection · DTO · Entity · Domain Model
 ~~~
+
+### Java
+
+~~~java
+interface PhotoRepository {
+    List<Photo> list(); // 여기서는 동기식 예시
+}
+class GetPhotos {
+    private final PhotoRepository repository;
+    GetPhotos(PhotoRepository repo) { repository = repo; }
+    List<Photo> execute() { return repository.list(); }
+}
+~~~
+
+### Kotlin
+
+~~~kotlin
+interface PhotoRepository {
+    suspend fun list(): List<Photo>
+}
+class GetPhotos(
+    private val repository: PhotoRepository
+) {
+    suspend operator fun invoke() = repository.list()
+}
+class FakePhotoRepository : PhotoRepository {
+    override suspend fun list(): List<Photo> = emptyList()
+}
+~~~
+
+### 코드 따라가기
+
+1. 계약이 실제 데이터 소스를 감춤
+2. 생성자에서 Repository를 전달
+3. operator fun invoke는 객체를 함수처럼 호출하는 규약
+4. 테스트에서 Fake를 대신 주입
 
 ### 개념 정리
 
@@ -200,42 +278,6 @@ Repository는 데이터 소스의 상세 구현을 호출자와 분리한다. Us
 | 서비스 로케이터 | `ServiceLocator.repo` | 의존 관계가 숨는다. 테스트가 어렵다 |
 | DI 프레임워크 | Hilt, Koin | 생성과 수명 관리를 맡긴다 |
 
-### Java
-
-~~~java
-interface PhotoRepository {
-    List<Photo> list(); // 여기서는 동기식 예시
-}
-class GetPhotos {
-    private final PhotoRepository repository;
-    GetPhotos(PhotoRepository repo) { repository = repo; }
-    List<Photo> execute() { return repository.list(); }
-}
-~~~
-
-### Kotlin
-
-~~~kotlin
-interface PhotoRepository {
-    suspend fun list(): List<Photo>
-}
-class GetPhotos(
-    private val repository: PhotoRepository
-) {
-    suspend operator fun invoke() = repository.list()
-}
-class FakePhotoRepository : PhotoRepository {
-    override suspend fun list(): List<Photo> = emptyList()
-}
-~~~
-
-### 코드 따라가기
-
-1. 계약이 실제 데이터 소스를 감춤
-2. 생성자에서 Repository를 전달
-3. operator fun invoke는 객체를 함수처럼 호출하는 규약
-4. 테스트에서 Fake를 대신 주입
-
 ### 주의할 점
 
 모든 프로젝트에 UseCase와 멀티모듈이 필요한 것은 아니다. 복잡성과 테스트 필요성에 맞게 분리한다.
@@ -243,6 +285,30 @@ class FakePhotoRepository : PhotoRepository {
 ### Android 실무에서는
 
 네트워크에서 받은 사진 DTO를 Domain Photo로 변환해 UI에서 사용한다.
+
+### 직접 써 보기
+
+~~~kotlin
+____ PhotoRepository {
+    suspend fun list(): List<Photo>
+}
+class GetPhotos(
+    private val repository: PhotoRepository
+) {
+    suspend ____() = repository.list()
+}
+class FakePhotoRepository : ____ {
+    override suspend fun list(): List<Photo> = emptyList()
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `interface`
+2. `operator fun invoke`
+3. `PhotoRepository`
+
+</details>
 
 ### 확인 문제
 
@@ -281,58 +347,6 @@ operator fun invoke가 있으면 객체를 함수처럼 괄호로 호출한다.
 ~~~text
 sealed interface UiState · data class UiState(items, isRefreshing, userMessage) · Result<T> · fold · update { it.copy(...) }
 ~~~
-
-### 개념 정리
-
-로딩, 성공, 실패가 한 번에 하나만 가능하면 sealed 타입이 불가능한 조합(로딩이면서 실패)을 컴파일 단계에서 없앤다. 반면 기존 목록을 보여 주면서 당겨서 새로고침 중이거나 목록 위에 오류 스낵바를 띄우는 화면은 여러 값이 동시에 유효하므로 data class의 필드로 두는 편이 맞다. 예외를 ViewModel까지 그대로 올리면 화면 계층이 Retrofit과 Room의 예외 타입을 알아야 한다. Repository에서 Result나 전용 오류 타입으로 바꿔 올리면 ViewModel은 fold로 상태만 만들면 된다.
-
-#### 상태의 모양 고르기
-
-| 화면의 성격 | 모델 | 이유 |
-| --- | --- | --- |
-| 로딩, 결과, 실패 중 한 번에 하나 | sealed interface | 있을 수 없는 조합이 타입으로 막힌다 |
-| 내용, 새로고침, 메시지가 동시에 | data class | 필드가 서로 독립이다 |
-| 구역마다 따로 로딩하는 큰 화면 | data class 안에 구역별 sealed 타입 | 두 방식을 섞는다 |
-
-~~~kotlin
-data class HomeUiState(
-    val feed: FeedState = FeedState.Loading,
-    val isRefreshing: Boolean = false,
-    val userMessage: String? = null
-)
-sealed interface FeedState {
-    data object Loading : FeedState
-    data class Ready(val items: List<Item>) : FeedState
-    data object Empty : FeedState
-    data class Failed(val canRetry: Boolean) : FeedState
-}
-~~~
-
-#### UiState를 만드는 규칙
-
-- 모든 프로퍼티는 val, 컬렉션은 읽기 전용 List다. 바꿀 때는 `copy`로 새 객체를 만든다.
-- 화면이 그대로 그릴 수 있는 값을 담는다. 정렬, 필터, 포맷은 ViewModel에서 끝낸다.
-- 다른 필드에서 계산되는 값은 계산 프로퍼티로 둔다: `val isEmpty get() = items.isEmpty() && !isLoading`
-- 화면 하나에 StateFlow 하나로 노출한다. 여러 개로 나누면 서로 맞지 않는 순간이 화면에 그려진다.
-
-#### 오류가 바뀌어 가는 과정
-
-| 계층 | 받는 것 | 내보내는 것 |
-| --- | --- | --- |
-| DataSource | – | HttpException, IOException, SQLiteException |
-| Repository | 위 예외 | `Result` 또는 앱이 정의한 오류 타입 |
-| ViewModel | 오류 타입 | UiState의 오류 정보(메시지 리소스 ID, 재시도 가능 여부) |
-| 화면 | UiState | 스낵바, 오류 화면, 재시도 버튼 |
-
-#### 오류 분류의 예
-
-| 종류 | 화면의 대응 |
-| --- | --- |
-| 네트워크 연결 없음 | 안내와 재시도 버튼 |
-| 서버 오류(5xx) | 안내와 재시도 버튼 |
-| 인증 만료(401) | 로그인 화면으로 |
-| 입력 검증 실패 | 해당 입력란에 표시 |
-| 알 수 없는 오류 | 로그를 남기고 일반 안내 |
 
 ### Java
 
@@ -400,6 +414,58 @@ class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() 
 4. 한 번의 update로 새로고침 종료와 메시지를 함께 반영
 5. 화면이 스낵바를 띄운 뒤 messageShown()으로 메시지를 비움
 
+### 개념 정리
+
+로딩, 성공, 실패가 한 번에 하나만 가능하면 sealed 타입이 불가능한 조합(로딩이면서 실패)을 컴파일 단계에서 없앤다. 반면 기존 목록을 보여 주면서 당겨서 새로고침 중이거나 목록 위에 오류 스낵바를 띄우는 화면은 여러 값이 동시에 유효하므로 data class의 필드로 두는 편이 맞다. 예외를 ViewModel까지 그대로 올리면 화면 계층이 Retrofit과 Room의 예외 타입을 알아야 한다. Repository에서 Result나 전용 오류 타입으로 바꿔 올리면 ViewModel은 fold로 상태만 만들면 된다.
+
+#### 상태의 모양 고르기
+
+| 화면의 성격 | 모델 | 이유 |
+| --- | --- | --- |
+| 로딩, 결과, 실패 중 한 번에 하나 | sealed interface | 있을 수 없는 조합이 타입으로 막힌다 |
+| 내용, 새로고침, 메시지가 동시에 | data class | 필드가 서로 독립이다 |
+| 구역마다 따로 로딩하는 큰 화면 | data class 안에 구역별 sealed 타입 | 두 방식을 섞는다 |
+
+~~~kotlin
+data class HomeUiState(
+    val feed: FeedState = FeedState.Loading,
+    val isRefreshing: Boolean = false,
+    val userMessage: String? = null
+)
+sealed interface FeedState {
+    data object Loading : FeedState
+    data class Ready(val items: List<Item>) : FeedState
+    data object Empty : FeedState
+    data class Failed(val canRetry: Boolean) : FeedState
+}
+~~~
+
+#### UiState를 만드는 규칙
+
+- 모든 프로퍼티는 val, 컬렉션은 읽기 전용 List다. 바꿀 때는 `copy`로 새 객체를 만든다.
+- 화면이 그대로 그릴 수 있는 값을 담는다. 정렬, 필터, 포맷은 ViewModel에서 끝낸다.
+- 다른 필드에서 계산되는 값은 계산 프로퍼티로 둔다: `val isEmpty get() = items.isEmpty() && !isLoading`
+- 화면 하나에 StateFlow 하나로 노출한다. 여러 개로 나누면 서로 맞지 않는 순간이 화면에 그려진다.
+
+#### 오류가 바뀌어 가는 과정
+
+| 계층 | 받는 것 | 내보내는 것 |
+| --- | --- | --- |
+| DataSource | – | HttpException, IOException, SQLiteException |
+| Repository | 위 예외 | `Result` 또는 앱이 정의한 오류 타입 |
+| ViewModel | 오류 타입 | UiState의 오류 정보(메시지 리소스 ID, 재시도 가능 여부) |
+| 화면 | UiState | 스낵바, 오류 화면, 재시도 버튼 |
+
+#### 오류 분류의 예
+
+| 종류 | 화면의 대응 |
+| --- | --- |
+| 네트워크 연결 없음 | 안내와 재시도 버튼 |
+| 서버 오류(5xx) | 안내와 재시도 버튼 |
+| 인증 만료(401) | 로그인 화면으로 |
+| 입력 검증 실패 | 해당 입력란에 표시 |
+| 알 수 없는 오류 | 로그를 남기고 일반 안내 |
+
 ### 주의할 점
 
 isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되는 조합이 생긴다. Retrofit의 HttpException은 IOException의 하위 타입이 아니라서 IOException만 잡으면 404나 500 응답에서 앱이 종료된다. 배타적인 것은 sealed 타입이나 enum 하나로 합친다. 예외 메시지(e.message)를 그대로 사용자에게 보여 주지 않고 사용자용 문구로 바꾼다.
@@ -407,6 +473,54 @@ isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되
 ### Android 실무에서는
 
 목록 화면은 data class, 로그인이나 결제처럼 단계가 분명한 화면은 sealed 타입이 잘 맞는다. Room Flow가 목록을 공급하고 refresh는 성공과 실패만 알리는 구조가 오프라인 우선 앱의 기본형이다.
+
+### 직접 써 보기
+
+~~~kotlin
+data class PhotoListUiState(
+    val photos: List<Photo> = emptyList(),
+    val isRefreshing: Boolean = false,
+    val userMessage: String? = null
+)
+
+class PhotoRepository(private val api: PhotoApi, private val dao: PhotoDao) {
+    suspend fun refresh(): ____ = try {
+        dao.replaceAll(api.getPhotos().map { it.toEntity() })
+        Result.success(Unit)
+    } catch (e: ____) {
+        throw e
+    } catch (e: IOException) {
+        Result.failure(e)
+    } catch (e: HttpException) {
+        Result.failure(e)
+    }
+}
+
+class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() {
+    private val _uiState = MutableStateFlow(PhotoListUiState())
+    val uiState = _uiState.asStateFlow()
+
+    fun refresh() = viewModelScope.launch {
+        _uiState.update { it.copy(isRefreshing = true) }
+        val message = repository.refresh().____(
+            onSuccess = { null },
+            onFailure = { "새로고침에 실패했습니다. 연결을 확인하세요." }
+        )
+        _uiState.update { it.copy(isRefreshing = false, userMessage = message) }
+    }
+
+    fun messageShown() = _uiState.update { it.____(userMessage = null) }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `Result<Unit>`
+2. `CancellationException`
+3. `fold`
+4. `copy`
+
+</details>
 
 ### 확인 문제
 
@@ -426,13 +540,13 @@ isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되
 
 **문제 2.** Repository에서 예외를 잡아 Result.failure로 바꿀 때 빠뜨리면 안 되는 것은?
 
-- CancellationException은 다시 던지기
+- 취소 예외를 다시 던지기
 - 모든 예외를 로그로 출력하기
 - finally에서 Result를 반환하기
 
 <details><summary>정답과 해설</summary>
 
-**CancellationException은 다시 던지기**
+**취소 예외를 다시 던지기**
 
 취소를 실패 결과로 바꿔 버리면 코루틴이 취소되지 않고 계속 진행한다.
 

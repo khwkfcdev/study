@@ -102,6 +102,22 @@ fun main() = runBlocking {       // 실습용 스코프 (Android에서는 viewMo
           ],
           pitfall: "suspend 함수 안에서 Thread.sleep이나 블로킹 I/O를 호출하면 스레드가 그대로 막힌다. suspend라는 표시만으로 안전해지지 않는다. runBlocking은 스레드를 막으므로 실습, 테스트, main 함수에서만 쓴다.",
           practice: "viewModelScope.launch에서 Repository의 suspend 데이터 요청을 실행한다.",
+          fill: `import kotlinx.coroutines.*
+
+«suspend fun» fetchName(): String {
+    «delay»(300)
+    return "Kim"
+}
+
+fun main() = «runBlocking» {
+    val job = «launch» {
+        val name = fetchName()
+        println("이름: $name")
+    }
+    println("launch 직후")
+    job.«join»()
+    println("끝")
+}`,
           quiz: [
             {
               q: "suspend 함수는 자동으로 IO 스레드에서 실행되는가?",
@@ -132,6 +148,22 @@ fun main() = runBlocking {       // 실습용 스코프 (Android에서는 viewMo
               ],
               answer: 0,
               explain: "delay 동안 그 스레드는 다른 코루틴을 실행할 수 있다. Thread.sleep은 스레드 자체를 막는다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "A B C",
+                "B A C",
+                "A C B"
+              ],
+              answer: 0,
+              explain: "launch는 예약만 하고 돌아온다. delay에서 스레드가 비면 그때 B가 실행된다.",
+              code: `fun main() = runBlocking {
+    launch { print("B ") }
+    print("A ")
+    delay(10)
+    print("C ")
+}`
             }
           ]
         },
@@ -252,13 +284,39 @@ true
           ],
           pitfall: "이미 메인 안전하게 구현된 Retrofit suspend 호출을 무조건 IO로 감싸야 하는 것은 아니다. CPU 작업의 dispatcher를 고려한다.",
           practice: "독립인 사용자 정보와 게시글 요청을 동시에 수행하고 결과를 합친다.",
+          fill: `import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
+
+suspend fun loadUser(): String { delay(300); return "user" }
+suspend fun loadPosts(): List<String> { delay(300); return listOf("p1", "p2") }
+
+suspend fun heavyWork(): Int = «withContext»(Dispatchers.«Default») {
+    (1..1_000).sum()
+}
+
+fun main() = runBlocking {
+    val sequential = measureTimeMillis {
+        loadUser()
+        loadPosts()
+    }
+    val concurrent = measureTimeMillis {
+        coroutineScope {
+            val user = «async» { loadUser() }
+            val posts = async { loadPosts() }
+            println("\${user.«await»()} \${posts.await()}")
+        }
+    }
+    println(sequential >= 600)
+    println(concurrent < 600)
+    println(heavyWork())
+}`,
           quiz: [
             {
               q: "async의 반환 타입은?",
               options: [
-                "Job만",
+                "Job",
                 "Deferred<T>",
-                "항상 T"
+                "Result<T>"
               ],
               answer: 1,
               explain: "Deferred는 결과를 가진 Job이며 await로 값을 얻을 수 있다."
@@ -393,6 +451,33 @@ fun main() = runBlocking {
           ],
           pitfall: "GlobalScope.launch나 직접 만든 CoroutineScope(Job())에서 시작한 작업은 아무도 취소해 주지 않는다. 화면에 묶인 작업은 viewModelScope나 lifecycleScope에서 시작한다. suspend 함수 안에서 새 스코프를 만들지 말고 coroutineScope { } 로 호출자의 스코프에 연결한다.",
           practice: "viewModelScope는 ViewModel이 정리될 때 취소된다. 화면을 나가면 진행 중이던 네트워크 요청이 자동으로 취소된다.",
+          fill: `import kotlinx.coroutines.*
+
+suspend fun loadAll(): String = «coroutineScope» {
+    val a = async { delay(100); "A" }
+    val b = async { delay(200); "B" }
+    a.await() + b.await()
+}
+
+suspend fun loadWidgets() = «supervisorScope» {
+    val weather = async { delay(100); "날씨" }
+    val broken = async<String> { throw IllegalStateException("뉴스 실패") }
+    val news = try { broken.await() } catch (e: IllegalStateException) { "뉴스 없음" }
+    println("\${weather.await()}, $news")
+}
+
+fun main() = runBlocking {
+    println(loadAll())
+    loadWidgets()
+
+    val parent = launch {
+        launch { delay(1000); println("자식 완료") }
+    }
+    delay(100)
+    parent.«cancel»()
+    parent.join()
+    println("부모 취소됨: \${parent.isCancelled}")
+}`,
           quiz: [
             {
               q: "coroutineScope { } 안의 자식 하나가 예외로 실패하면?",
@@ -423,6 +508,23 @@ fun main() = runBlocking {
               ],
               answer: 0,
               explain: "supervisorScope는 자식의 실패를 형제에게 전파하지 않는다. 각 자식의 예외는 직접 처리해야 한다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "2 1 3",
+                "2 3 1",
+                "1 2 3"
+              ],
+              answer: 0,
+              explain: "runBlocking은 자식 launch가 끝날 때까지 끝나지 않는다. 그래서 3이 마지막이다.",
+              code: `fun main() {
+    runBlocking {
+        launch { delay(100); print("1 ") }
+        print("2 ")
+    }
+    print("3 ")
+}`
             }
           ]
         }
@@ -555,6 +657,42 @@ null
           ],
           pitfall: "catch (e: Exception)은 CancellationException도 잡는다. 잡고 나서 다시 던지지 않으면 코루틴이 취소된 줄 모르고 계속 실행된다. 일반 예외를 잡는 블록에서는 CancellationException을 먼저 다시 던진다. withTimeout이 던지는 TimeoutCancellationException도 CancellationException의 하위 타입이다.",
           practice: "이미지 수백 장을 처리하는 루프 안에 ensureActive()를 넣어 화면을 나가면 바로 멈추게 한다. 네트워크 호출에는 withTimeout(10_000)으로 상한을 둔다.",
+          fill: `import kotlinx.coroutines.*
+
+fun main() = runBlocking {
+    val job = launch(Dispatchers.Default) {
+        var i = 0L
+        try {
+            while («isActive») {
+                i++
+            }
+        } finally {
+            println("정리 코드 실행")
+        }
+    }
+    delay(50)
+    job.«cancelAndJoin»()
+    println("취소 완료")
+
+    val result = «withTimeoutOrNull»(100) {
+        delay(1000)
+        "완료"
+    }
+    println(result)
+
+    val saver = launch {
+        try {
+            delay(1000)
+        } finally {
+            withContext(«NonCancellable») {
+                delay(10)
+                println("임시 파일 삭제")
+            }
+        }
+    }
+    delay(50)
+    saver.cancelAndJoin()
+}`,
           quiz: [
             {
               q: "중단 지점이 없는 while (true) { 계산 } 루프를 가진 코루틴을 cancel()하면?",
@@ -693,13 +831,48 @@ fun main() = runBlocking {
           ],
           pitfall: "launch { val d = async { 실패 }; try { d.await() } catch (e: Exception) { } } 는 catch가 실행돼도 부모 launch가 이미 취소되어 예외가 위로 전파된다. Android에서는 앱이 종료된다. CoroutineExceptionHandler는 마지막 안전망일 뿐 복구 수단이 아니다. 핸들러가 불린 시점에 그 코루틴은 이미 끝났다.",
           practice: "ViewModel에서는 viewModelScope.launch { try { ... } catch (e: IOException) { _uiState.value = Error } } 처럼 launch 안에서 잡아 UI 상태로 바꾼다.",
+          fill: `import kotlinx.coroutines.*
+
+suspend fun failing(): String { delay(50); throw IllegalStateException("서버 오류") }
+
+fun main() = runBlocking {
+    val handler = «CoroutineExceptionHandler» { _, e -> println("핸들러: \${e.message}") }
+    val scope = CoroutineScope(«SupervisorJob()» + handler)
+
+    try {
+        scope.launch { failing() }.join()
+    } catch (e: Exception) {
+        println("여기는 실행되지 않음")
+    }
+
+    scope.launch {
+        try {
+            failing()
+        } catch (e: IllegalStateException) {
+            println("안에서 처리: \${e.message}")
+        }
+    }.join()
+
+    scope.launch {
+        try {
+            «coroutineScope» {
+                val a = async { failing() }
+                val b = async { delay(1000); "늦은 결과" }
+                println(a.await() + b.await())
+            }
+        } catch (e: IllegalStateException) {
+            println("스코프 밖에서 처리: \${e.message}")
+        }
+    }.join()
+    println("앱은 계속 실행")
+}`,
           quiz: [
             {
               q: "아래 코드에서 \"잡음\"이 출력되는가?",
               options: [
-                "아니다. launch는 바로 돌아오고 예외는 코루틴 안에서 발생한다",
-                "그렇다",
-                "컴파일 오류가 난다"
+                "출력되지 않는다. 예외는 나중에 난다",
+                "출력된다. launch가 예외를 다시 던진다",
+                "출력된 뒤 코루틴이 다시 실행된다"
               ],
               answer: 0,
               explain: "try 블록은 launch 호출이 돌아오는 즉시 끝난다. 예외는 그 뒤 코루틴이 실행될 때 발생한다.",
@@ -712,8 +885,8 @@ fun main() = runBlocking {
             {
               q: "일반 launch 안에서 시작한 async가 실패했다. await를 try-catch로 감쌌다면?",
               options: [
-                "catch는 실행되지만 부모 코루틴도 취소되어 예외가 전파된다",
-                "예외가 완전히 처리된다",
+                "catch가 실행돼도 부모까지 취소된다",
+                "예외가 처리되고 부모는 계속 실행된다",
                 "catch가 실행되지 않는다"
               ],
               answer: 0,
@@ -827,11 +1000,37 @@ fun main() = runBlocking {
           ],
           pitfall: "Mutex는 재진입이 안 된다. withLock 안에서 같은 Mutex를 다시 잡으면 영원히 멈춘다. _state.value = _state.value.copy(...) 는 읽기와 쓰기 사이에 다른 갱신이 끼어들 수 있으므로 _state.update { it.copy(...) } 를 쓴다.",
           practice: "ViewModel의 상태는 _uiState.update { it.copy(isLoading = false, items = result) } 로만 바꾼다. 여러 코루틴이 같은 캐시 Map을 채운다면 Mutex로 감싸거나 한 스레드에서만 수정한다.",
+          fill: `import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+suspend fun repeatConcurrently(action: suspend () -> Unit) = coroutineScope {
+    repeat(100) {
+        launch(Dispatchers.Default) { repeat(1000) { action() } }
+    }
+}
+
+fun main() = runBlocking {
+    var unsafe = 0
+    repeatConcurrently { unsafe++ }
+    println(unsafe <= 100_000)
+
+    var guarded = 0
+    val mutex = «Mutex»()
+    repeatConcurrently { mutex.«withLock» { guarded++ } }
+    println(guarded)
+
+    val state = «MutableStateFlow»(0)
+    repeatConcurrently { state.«update» { it + 1 } }
+    println(state.value)
+}`,
           quiz: [
             {
               q: "코루틴에서 synchronized 대신 Mutex를 쓰는 이유는?",
               options: [
-                "대기하는 동안 스레드를 막지 않고 임계 구역 안에서 suspend 호출이 가능해서",
+                "기다리는 동안 스레드를 막지 않아서",
                 "synchronized는 Kotlin에서 쓸 수 없어서",
                 "Mutex가 모든 경우에 더 빨라서"
               ],
@@ -1006,6 +1205,23 @@ flow 시작
           ],
           pitfall: "flow 빌더에서 다른 컨텍스트로 임의 전환해 emit하면 컨텍스트 규약을 위반할 수 있다. flowOn을 사용한다.",
           practice: "Room에서 제공하는 Flow<List<Entity>>를 화면 모델로 변환한다.",
+          fill: `import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun numbers(): «Flow<Int>» = «flow» {
+    println("flow 시작")
+    «emit»(1)
+    delay(100)
+    emit(2)
+}
+
+fun main() = runBlocking {
+    val flow = numbers()
+    println("collect 전")
+    flow.map { it * 10 }.«collect» { println(it) }
+    println("두 번째 collect")
+    flow.collect { println(it) }
+}`,
           quiz: [
             {
               q: "cold Flow 빌더가 일반적으로 실행되는 시점은?",
@@ -1026,6 +1242,22 @@ flow 시작
               ],
               answer: 0,
               explain: "cold Flow는 수집자마다 처음부터 새로 실행된다. 결과를 공유하려면 stateIn이나 shareIn으로 hot Flow로 바꾼다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "전 시작 1 시작 1",
+                "시작 전 1 1",
+                "전 시작 1 1"
+              ],
+              answer: 0,
+              explain: "cold Flow는 collect할 때마다 블록을 처음부터 다시 실행한다.",
+              code: `fun main() = runBlocking {
+    val f = flow { print("시작 "); emit(1) }
+    print("전 ")
+    f.collect { print("$it ") }
+    f.collect { print("$it ") }
+}`
             }
           ]
         },
@@ -1144,6 +1376,36 @@ Kim: 안 읽음 3`,
           ],
           pitfall: "catch는 아래쪽(collect 블록)에서 난 예외를 잡지 못한다. catch를 바깥 흐름에 한 번만 붙이면 예외가 난 순간 전체 흐름이 끝난다. 검색처럼 계속 살아 있어야 하는 흐름은 flatMapLatest 안쪽에서 잡는다.",
           practice: "ViewModel에서 queryFlow.debounce(300).flatMapLatest { repo.search(it) }.stateIn(...) 으로 검색 결과 상태를 만든다. 로그인 상태와 설정 값을 combine으로 묶어 하나의 UiState로 만든다.",
+          fill: `import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+fun search(query: String): Flow<String> = flow {
+    delay(100)
+    if (query == "error") throw IllegalStateException("서버 오류")
+    emit("'$query' 결과")
+}
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+fun main() = runBlocking {
+    val typing = flow {
+        emit("k"); delay(50)
+        emit("ko"); delay(50)
+        emit("kot"); delay(500)
+        emit("error"); delay(500)
+    }
+    typing
+        .«debounce»(200)
+        .«distinctUntilChanged»()
+        .«flatMapLatest» { query ->
+            search(query).«catch» { emit("오류: \${it.message}") }
+        }
+        .collect { println(it) }
+
+    val name = flowOf("Kim")
+    val unread = flowOf(1, 2, 3).onEach { delay(50) }
+    «combine»(name, unread) { n, count -> "$n: 안 읽음 $count" }
+        .collect { println(it) }
+}`,
           quiz: [
             {
               q: "flatMapLatest에서 이전 요청이 끝나지 않았는데 새 값이 오면?",
@@ -1158,9 +1420,9 @@ Kim: 안 읽음 3`,
             {
               q: "flow.map { ... }.catch { ... }.collect { throw X } 에서 collect 안의 예외 X는?",
               options: [
-                "catch가 잡지 못한다. catch는 위쪽만 본다",
-                "catch가 잡는다",
-                "무시된다"
+                "잡히지 않고 밖으로 던져진다",
+                "catch가 잡아 흐름이 이어진다",
+                "무시되고 다음 값을 처리한다"
               ],
               answer: 0,
               explain: "catch는 자기 위쪽 연산에서 난 예외만 처리한다. 수집 로직은 onEach로 올리고 그 아래에 catch를 둔다."
@@ -1174,6 +1436,22 @@ Kim: 안 읽음 3`,
               ],
               answer: 0,
               explain: "flowOn은 자기 위쪽에만 적용된다. 수집은 collect를 호출한 쪽에서 실행된다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "1 -1",
+                "1 -1 3",
+                "1 2 3"
+              ],
+              answer: 0,
+              explain: "catch는 대신 값을 내보낼 수 있지만, 예외가 난 위쪽 흐름은 거기서 끝난다.",
+              code: `fun main() = runBlocking {
+    flowOf(1, 2, 3)
+        .onEach { if (it == 2) throw RuntimeException() }
+        .catch { emit(-1) }
+        .collect { print("$it ") }
+}`
             }
           ]
         },
@@ -1296,6 +1574,34 @@ fun main() = runBlocking {
           ],
           pitfall: "SharedFlow를 무조건 일회성 이벤트로 쓰면 구독자가 없을 때 유실될 수 있다. 이벤트 전달 정책을 정의한다. StateFlow는 모든 중간 상태를 보장하는 큐가 아니다.",
           practice: "ViewModel의 UiState를 노출하고 화면이 활성 상태일 때 수집한다.",
+          fill: `import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+class CounterViewModel {
+    private val _count = «MutableStateFlow»(0)
+    val count: «StateFlow<Int>» = _count.«asStateFlow»()
+    fun increment() = _count.«update» { it + 1 }
+}
+
+fun main() = runBlocking {
+    val vm = CounterViewModel()
+    vm.increment()
+    println(vm.count.value)
+
+    val job = launch {
+        vm.count.collect { println("수집: $it") }
+    }
+    delay(50)
+    vm.increment()
+    delay(50)
+    vm.increment()
+    delay(50)
+    job.«cancel»()
+
+    val events = MutableSharedFlow<String>()
+    events.emit("구독자 없음")
+    println("구독자 수: \${events.subscriptionCount.value}")
+}`,
           quiz: [
             {
               q: "StateFlow를 새로 구독하면 기본적으로 무엇을 받나?",
@@ -1310,12 +1616,30 @@ fun main() = runBlocking {
             {
               q: "StateFlow에 현재 값과 같은 값을 다시 대입하면 수집자는?",
               options: [
-                "아무것도 받지 않는다. 같은 값은 건너뛴다",
+                "아무것도 받지 않는다",
                 "같은 값을 한 번 더 받는다",
                 "예외가 발생한다"
               ],
               answer: 0,
               explain: "StateFlow는 equals로 비교해 값이 같으면 내보내지 않는다. 그래서 상태 객체는 data class로 만든다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "2",
+                "0 1 2",
+                "1 2"
+              ],
+              answer: 0,
+              explain: "수집이 시작되기 전에 값이 두 번 바뀌었다. StateFlow는 최신 값만 유지하므로 중간 값은 보이지 않는다.",
+              code: `fun main() = runBlocking {
+    val s = MutableStateFlow(0)
+    val job = launch { s.collect { print("$it ") } }
+    s.value = 1
+    s.value = 2
+    delay(10)
+    job.cancel()
+}`
             }
           ]
         },
@@ -1414,13 +1738,36 @@ override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
           ],
           pitfall: "stateIn을 함수 안에서 호출하면(fun state() = flow.stateIn(...)) 호출할 때마다 새 StateFlow가 생긴다. 프로퍼티로 한 번만 만든다. Fragment에서는 viewLifecycleOwner 기준으로 수집해야 뷰가 파괴된 뒤에 접근하지 않는다.",
           practice: "Room DAO의 Flow → Repository → ViewModel의 stateIn → 화면의 collectAsStateWithLifecycle 이 현재 권장되는 기본 구성이다. collectAsStateWithLifecycle은 lifecycle-runtime-compose 의존성에 있다.",
+          fill: `class PhotoViewModel(repository: PhotoRepository) : ViewModel() {
+    val uiState: StateFlow<PhotoUiState> = repository.observePhotos()
+        .map { photos -> PhotoUiState(photos = photos, isLoading = false) }
+        .«stateIn»(
+            scope = «viewModelScope»,
+            started = SharingStarted.«WhileSubscribed»(5_000),
+            initialValue = PhotoUiState(isLoading = true)
+        )
+}
+
+@Composable
+fun PhotoScreen(viewModel: PhotoViewModel) {
+    val state by viewModel.uiState.«collectAsStateWithLifecycle»()
+    PhotoList(state.photos)
+}
+
+override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    viewLifecycleOwner.lifecycleScope.launch {
+        viewLifecycleOwner.«repeatOnLifecycle»(Lifecycle.State.STARTED) {
+            viewModel.uiState.collect { render(it) }
+        }
+    }
+}`,
           quiz: [
             {
               q: "SharingStarted.WhileSubscribed(5_000)의 5초는 무엇인가?",
               options: [
-                "마지막 구독자가 사라진 뒤 위쪽 수집을 유지하는 시간",
-                "값을 내보내는 주기",
-                "초기값을 유지하는 시간"
+                "구독자가 사라진 뒤 유지하는 시간",
+                "위쪽 Flow의 값을 내보내는 주기",
+                "초기값을 화면에 보여 주는 시간"
               ],
               answer: 0,
               explain: "화면 회전처럼 구독이 잠깐 끊겼다 이어지는 경우에 위쪽 Flow를 다시 시작하지 않기 위한 여유 시간이다."
@@ -1428,9 +1775,9 @@ override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
             {
               q: "Fragment에서 lifecycleScope.launch { flow.collect { } } 만 쓰면 생기는 문제는?",
               options: [
-                "화면이 백그라운드에 있어도 수집이 계속된다",
+                "백그라운드에서도 계속 수집한다",
                 "컴파일 오류가 난다",
-                "값을 한 번만 받는다"
+                "첫 값을 받은 뒤 수집이 끝난다"
               ],
               answer: 0,
               explain: "lifecycleScope는 파괴될 때만 취소된다. 보이지 않을 때 멈추려면 repeatOnLifecycle이 필요하다."
@@ -1552,11 +1899,44 @@ NavigateBack`,
           ],
           pitfall: "Channel 이벤트도 화면이 받은 직후 파괴되면 처리되지 못할 수 있다. 결제 완료처럼 놓치면 안 되는 결과는 반드시 상태에 남긴다. 화면 이동은 이벤트 대신 상태(isSaved = true)를 보고 화면이 결정하게 하면 재생성에도 안전하다.",
           practice: "스낵바는 uiState.userMessage가 null이 아니면 표시하고 viewModel.messageShown()으로 비운다. 팀 코드에 SingleLiveEvent가 있다면 Kotlin 전환 때 이 구조로 바꾼다.",
+          fill: `import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.*
+
+sealed interface Event {
+    data class ShowMessage(val text: String) : Event
+    data object NavigateBack : Event
+}
+
+class EditViewModel {
+    private val channel = Channel<Event>(Channel.«BUFFERED»)
+    val events: Flow<Event> = channel.«receiveAsFlow»()
+
+    private val shared = MutableSharedFlow<Event>()
+    val sharedEvents: SharedFlow<Event> = shared
+
+    suspend fun save() {
+        shared.emit(Event.ShowMessage("shared: 저장됨"))
+        channel.send(Event.ShowMessage("channel: 저장됨"))
+        channel.«send»(Event.NavigateBack)
+    }
+}
+
+fun main() = runBlocking {
+    val vm = EditViewModel()
+    vm.save()
+    val job = launch {
+        launch { vm.sharedEvents.collect { println(it) } }
+        vm.events.collect { println(it) }
+    }
+    delay(100)
+    job.cancel()
+}`,
           quiz: [
             {
               q: "'저장 완료' 토스트 신호를 StateFlow<Boolean>에 true로 넣어 두면 화면 회전 때 어떻게 되나?",
               options: [
-                "새 구독자가 최신 값 true를 받아 토스트가 다시 뜬다",
+                "토스트가 다시 뜬다",
                 "한 번만 뜬다",
                 "값이 자동으로 false가 된다"
               ],

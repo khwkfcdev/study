@@ -100,6 +100,19 @@ hello
           ],
           pitfall: "람다 블록에서 return이 일반 함수와 다르게 작동한다. 람다의 결과는 마지막 표현식 또는 라벨 반환으로 제공한다.",
           practice: "클릭 리스너, 리스트 변환, 완료 콜백에 활용한다.",
+          fill: `fun main() {
+    val sum: «(Int, Int) -> Int» = { a, b -> a + b }
+    val twice: (Int) -> Int = { «it» * 2 }
+    val hello: «() -> Unit» = { println("hello") }
+    println(sum(3, 4))
+    println(twice(5))
+    hello()
+    val describe = { n: Int ->
+        val kind = if (n % 2 == 0) "짝수" else "홀수"
+        "$n: $kind"
+    }
+    println(describe(7))
+}`,
           quiz: [
             {
               q: "val f: (Int) -> Int = { it + 1 }; f(10)은?",
@@ -216,6 +229,19 @@ fun main() {
           ],
           pitfall: "캡처한 값을 여러 스레드에서 수정해도 자동으로 동기화되지 않는다. 람다 때문에 반드시 객체 할당이 발생하는 것은 아니다.",
           practice: "RecyclerView 항목 클릭 및 Compose 이벤트를 (Item) -> Unit 타입으로 외부에 전달한다.",
+          fill: `fun applyTo(value: Int, op: «(Int) -> Int»): Int = op(value)
+
+fun twice(n: Int) = n * 2
+
+fun main() {
+    println(applyTo(3, «::twice»))
+    println(applyTo(3) { it + 5 })
+    var total = 0
+    listOf(1, 2, 3).forEach { total += it }
+    println(total)
+    val lengths = listOf("a", "bb").map(«String::length»)
+    println(lengths)
+}`,
           quiz: [
             {
               q: "applyTo(3) { it + 5 } 와 같은 호출은?",
@@ -230,12 +256,27 @@ fun main() {
             {
               q: "Java 람다는 바깥 지역 변수를 수정할 수 없다. Kotlin에서 var total을 람다 안에서 total += it 하면?",
               options: [
-                "가능하다. 캡처한 변수를 수정할 수 있다",
+                "total의 값이 바뀐다",
                 "컴파일 오류가 난다",
-                "total이 val로 바뀐다"
+                "복사본만 바뀌고 total은 그대로다"
               ],
               answer: 0,
               explain: "Kotlin 람다는 var도 캡처해 수정할 수 있다. 다만 여러 스레드에서 동시에 수정하면 안전하지 않다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "2",
+                "0",
+                "1"
+              ],
+              answer: 0,
+              explain: "람다는 n의 복사본이 아니라 변수 자체를 캡처한다.",
+              code: `var n = 0
+val inc = { n++ }
+inc()
+inc()
+println(n)`
             }
           ]
         },
@@ -341,6 +382,34 @@ fun main() {
           ],
           pitfall: "forEach 안의 return@forEach는 break가 아니다. 남은 요소는 계속 처리된다. 중간에 멈춰야 하면 일반 for 문이나 firstOrNull, takeWhile을 쓴다.",
           practice: "클릭 리스너에서 조건이 안 맞을 때 빠져나오려면 setOnClickListener { if (!enabled) return@setOnClickListener; submit() } 처럼 라벨 반환을 쓴다.",
+          fill: `fun firstNegative(numbers: List<Int>): Int? {
+    numbers.forEach {
+        if (it < 0) «return it»
+    }
+    return null
+}
+
+fun printPositives(numbers: List<Int>) {
+    numbers.forEach {
+        if (it < 0) «return@forEach»
+        print("$it ")
+    }
+    println("끝")
+}
+
+fun main() {
+    println(firstNegative(listOf(3, -1, -5)))
+    printPositives(listOf(1, -2, 3))
+    val evens = listOf(1, 2, 3, 4).filter(«fun»(n: Int): Boolean {
+        return n % 2 == 0
+    })
+    println(evens)
+    val mapped = listOf(1, 2, 3).map { n ->
+        if (n == 2) «return@map 0»
+        n * 10
+    }
+    println(mapped)
+}`,
           quiz: [
             {
               q: "test()를 호출하면 무엇이 출력되나?",
@@ -368,6 +437,20 @@ fun main() {
               ],
               answer: 0,
               explain: "람다가 나중에 다른 곳에서 실행될 수 있어 바깥 함수를 끝낼 수 없다. return@라벨을 써야 한다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "13",
+                "1",
+                "123"
+              ],
+              answer: 0,
+              explain: "return@forEach는 2에 대한 람다만 끝낸다. break가 아니라 continue처럼 동작한다.",
+              code: `listOf(1, 2, 3).forEach {
+    if (it == 2) return@forEach
+    print(it)
+}`
             }
           ]
         }
@@ -492,6 +575,20 @@ System.out.println(map.getOrDefault("A", 0));`,
           ],
           pitfall: "읽기 전용 List는 다른 가변 참조에 의해 변경될 수 있으므로 진정한 불변성과 구분해야 한다.",
           practice: "Repository에서 List를 반환하고 내부 변화는 복사본을 만들어 UI에 전달한다.",
+          fill: `fun main() {
+    val names: List<String> = listOf("A", "B", "A")
+
+    val unique = names.«toSet»()
+    val mutable = names.«toMutableList»()
+    mutable.add("C")
+    val scores = «mutableMapOf»("A" to 1, "B" to 2)
+    scores["C"] = 3
+    println(unique)
+    println(mutable)
+    println(names)
+    println(scores["A"])
+    println(scores["Z"] «?:» 0)
+}`,
           quiz: [
             {
               q: "val items: List<String>에서 items.add(\"X\")는?",
@@ -512,6 +609,21 @@ System.out.println(map.getOrDefault("A", 0));`,
               ],
               answer: 0,
               explain: "키가 없을 수 있으므로 Map의 [] 조회는 nullable 타입을 돌려준다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "2 1",
+                "1 1",
+                "2 2"
+              ],
+              answer: 0,
+              explain: "view는 같은 객체를 읽기 전용으로 볼 뿐이라 변경이 보인다. toList()는 복사본이다.",
+              code: `val src = mutableListOf(1)
+val view: List<Int> = src
+val copy = src.toList()
+src.add(2)
+println("\${view.size} \${copy.size}")`
             }
           ]
         },
@@ -616,6 +728,17 @@ int sum = nums.stream().reduce(0, Integer::sum);`,
           ],
           pitfall: "map/filter는 일반 Iterable에서 중간 컬렉션을 생성한다. 모든 데이터가 필요하지 않다면 Sequence나 firstOrNull 등을 고려한다.",
           practice: "서버 DTO 목록을 화면 모델로 변환하고 특정 상태의 항목만 표시한다.",
+          fill: `fun main() {
+    val nums = listOf(1, 2, 3, 4)
+    val result = nums.«filter» { it % 2 == 0 }.«map» { it * 10 }
+    println(result)
+    val nested = listOf(listOf(1, 2), listOf(3))
+    println(nested.«flatMap» { it })
+    println(nums.«fold»(100) { acc, n -> acc + n })
+    println(nums.reduce { acc, n -> acc * n })
+    println(nums.«sumOf» { it * 2 })
+    println(emptyList<Int>().fold(0) { acc, n -> acc + n })
+}`,
           quiz: [
             {
               q: "listOf(1,2,3).filter { it > 1 }.map { it * 2 }는?",
@@ -630,12 +753,23 @@ int sum = nums.stream().reduce(0, Integer::sum);`,
             {
               q: "emptyList<Int>().reduce { a, b -> a + b } 의 결과는?",
               options: [
-                "UnsupportedOperationException이 발생한다",
+                "예외 발생",
                 "0",
                 "null"
               ],
               answer: 0,
               explain: "reduce는 첫 요소를 초기값으로 쓰므로 빈 컬렉션에서는 실패한다. fold(0)이나 reduceOrNull을 쓴다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "4",
+                "16",
+                "-4"
+              ],
+              answer: 0,
+              explain: "10에서 시작해 1, 2, 3을 차례로 뺀다.",
+              code: "println(listOf(1, 2, 3).fold(10) { acc, n -> acc - n })"
             }
           ]
         },
@@ -737,6 +871,19 @@ false
           ],
           pitfall: "Sequence가 항상 빠른 것은 아니다. 작은 데이터에서는 호출 비용이 더 클 수 있다. all은 빈 컬렉션에서 true다.",
           practice: "검색 화면에서 일치하는 항목을 탐색하고 카테고리별로 묶어 표시한다.",
+          fill: `fun main() {
+    val names = listOf("Kim", "Lee", "Park", "Choi")
+    println(names.«find|firstOrNull» { it.length > 3 })
+    println(names.«any» { it.startsWith("L") })
+    println(names.all { it.length == 3 })
+    println(names.sortedByDescending { it.length })
+    println(names.«groupBy» { it.length })
+    val first = names.«asSequence»()
+        .onEach { print("[$it]") }
+        .filter { it.length > 3 }
+        .first()
+    println(" → $first")
+}`,
           quiz: [
             {
               q: "Sequence의 filter가 모든 계산을 즉시 실행하는가?",
@@ -757,6 +904,20 @@ false
               ],
               answer: 0,
               explain: "일반 컬렉션 연산은 단계마다 전체 요소를 처리해 중간 리스트를 만든다. Sequence만 필요한 만큼 처리한다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "아무것도 출력되지 않는다",
+                "123",
+                "246"
+              ],
+              answer: 0,
+              explain: "Sequence의 중간 연산은 toList나 first 같은 종단 연산이 있어야 실행된다.",
+              code: `listOf(1, 2, 3).asSequence().map {
+    print(it)
+    it * 2
+}`
             }
           ]
         },
@@ -867,6 +1028,24 @@ fun main() {
           ],
           pitfall: "associateBy는 키가 중복되면 조용히 마지막 값만 남긴다. Java의 Collectors.toMap이 중복 키에서 예외를 던지는 것과 다르다. 중복이 있을 수 있으면 groupBy를 쓴다.",
           practice: "서버에서 받은 목록을 associateBy { it.id } 로 바꿔 두면 항목 갱신이나 선택 상태 조회를 키로 바로 처리할 수 있다.",
+          fill: `data class Product(val id: Int, val name: String, val price: Int)
+
+fun main() {
+    val products = listOf(
+        Product(1, "펜", 1000), Product(2, "노트", 3000), Product(3, "가방", 30000)
+    )
+    val byId = products.«associateBy» { it.id }
+    println(byId[2]?.name)
+    val priceByName = products.«associate» { it.name to it.price }
+    println(priceByName)
+    val (cheap, expensive) = products.«partition» { it.price < 5000 }
+    println("\${cheap.size} \${expensive.size}")
+    println(products.map { it.name }.chunked(2))
+    println(listOf("a", "b").zip(listOf(1, 2)))
+    val cache = mutableMapOf<Int, String>()
+    println(cache.«getOrPut»(1) { "계산됨" })
+    println(cache.getOrPut(1) { "다시 계산" })
+}`,
           quiz: [
             {
               q: "listOf(\"aa\", \"b\", \"cc\").associateBy { it.length } 의 결과는?",
@@ -1006,6 +1185,22 @@ Shape`,
           ],
           pitfall: "확장 함수는 기본적으로 선언된 타입 기준으로 정적으로 해결되며 동일한 시그니처의 실제 멤버 함수가 우선한다.",
           practice: "fun View.hide() { visibility = View.GONE }처럼 UI 보조 함수를 만들되 지나친 확장 남용은 피한다.",
+          fill: `fun «String».shout(): String = «this».uppercase() + "!"
+
+fun «List<Int>».secondOrNull(): Int? = if (size >= 2) this[1] else null
+
+open class Shape
+class Circle : Shape()
+fun Shape.name() = "Shape"
+fun Circle.name() = "Circle"
+
+fun main() {
+    println("hello".shout())
+    println(listOf(1, 2, 3).secondOrNull())
+    println(emptyList<Int>().secondOrNull())
+    val shape: Shape = Circle()
+    println(shape.name())
+}`,
           quiz: [
             {
               q: "확장 함수는 원본 클래스의 private 필드에 접근할 수 있는가?",
@@ -1026,6 +1221,20 @@ Shape`,
               ],
               answer: 0,
               explain: "확장 함수는 재정의(동적 디스패치) 대상이 아니다. 실제 객체가 아니라 변수의 선언 타입으로 고른다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "멤버",
+                "확장",
+                "컴파일 오류"
+              ],
+              answer: 0,
+              explain: "시그니처가 같으면 항상 멤버 함수가 이긴다. 확장은 경고와 함께 무시된다.",
+              code: `class C { fun hi() = "멤버" }
+fun C.hi() = "확장"
+
+fun main() { println(C().hi()) }`
             }
           ]
         },
@@ -1123,6 +1332,21 @@ Kim`,
           ],
           pitfall: "빈 문자열의 lastIndex는 -1이므로 lastChar 접근은 예외가 될 수 있다. 안전한 lastOrNull()을 고려한다.",
           practice: "String?의 표시 값을 일관되게 처리하는 UI 포맷 함수에 활용한다.",
+          fill: `val «String».lastChar: Char
+    «get()» = this[lastIndex]
+
+val Int.dpLabel: String
+    get() = "\${this}dp"
+
+fun «String?».orUnknown(): String = this ?: "Unknown"
+
+fun main() {
+    println("Kotlin".lastChar)
+    println(16.dpLabel)
+    val name: String? = null
+    println(name.orUnknown())
+    println("Kim".orUnknown())
+}`,
           quiz: [
             {
               q: "확장 프로퍼티에 자체 backing field를 만들 수 있나?",
@@ -1252,12 +1476,38 @@ a2`,
           ],
           pitfall: "수신 객체 람다를 중첩하면 this가 여러 개 겹쳐 어느 객체의 멤버인지 헷갈린다. 바깥 것을 쓸 때는 this@request처럼 라벨을 붙인다. 단순 콜백에는 일반 (T) -> Unit과 it이 더 읽기 쉽다.",
           practice: "LazyColumn { items(list) { ... } }, NavHost { composable(...) { ... } }, build.gradle.kts의 android { defaultConfig { ... } } 가 모두 수신 객체 지정 람다다. 블록 안에서 쓸 수 있는 함수가 블록 밖과 다른 이유가 이것이다.",
+          fill: `class Request {
+    var url = ""
+    private val headers = mutableMapOf<String, String>()
+    fun header(name: String, value: String) { headers[name] = value }
+    override fun toString() = "GET $url $headers"
+}
+
+fun request(block: «Request.() -> Unit»): Request {
+    val req = Request()
+    «req.block()»
+    return req
+}
+
+fun main() {
+    val req = request {
+        url = "https://example.com/photos"
+        header("Accept", "application/json")
+    }
+    println(req)
+
+    val text = «buildString» {
+        append("a")
+        append(1 + 1)
+    }
+    println(text)
+}`,
           quiz: [
             {
               q: "block: StringBuilder.() -> Unit 타입의 람다 안에서 append(\"x\")를 this 없이 호출할 수 있는 이유는?",
               options: [
-                "람다의 수신 객체(this)가 StringBuilder라서",
-                "append가 최상위 함수라서",
+                "람다의 this가 StringBuilder라서",
+                "append가 최상위에 선언된 함수라서",
                 "it이 자동으로 생략돼서"
               ],
               answer: 0,
@@ -1268,7 +1518,7 @@ a2`,
               options: [
                 "앞은 it으로, 뒤는 this로 Request에 접근한다",
                 "앞은 값을 반환할 수 있고 뒤는 못 한다",
-                "차이가 없다"
+                "표기만 다르고 완전히 같은 타입이다"
               ],
               answer: 0,
               explain: "인자로 받으면 it(또는 이름 붙인 매개변수), 수신 객체로 받으면 this다."
@@ -1381,6 +1631,22 @@ null
           ],
           pitfall: "also에 변환 결과를 넣어도 반환값은 원래 객체다. 복잡한 중첩 it은 명시적 인자 이름을 쓰는 것이 읽기 쉽다.",
           practice: "Nullable API 응답 값을 UI에 반영하거나 also로 진단 메시지를 남긴다.",
+          fill: `fun main() {
+    val name: String? = "Kim"
+    val length = name«?.let» {
+        println("이름: $it")
+        it.length
+    }
+    println(length)
+
+    val none: String? = null
+    println(none?.let { «it».length })
+
+    val list = mutableListOf(1, 2)
+        .«also» { println("생성: $it") }
+    list.add(3)
+    println(list)
+}`,
           quiz: [
             {
               q: "\"abc\".let { it.length }의 결과 타입은?",
@@ -1401,6 +1667,18 @@ null
               ],
               answer: 0,
               explain: "also는 람다의 결과를 버리고 원래 객체를 돌려준다. 길이를 받으려면 let을 쓴다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "abc",
+                "ABC",
+                "kotlin.Unit"
+              ],
+              answer: 0,
+              explain: "also는 람다의 결과를 버리고 원래 객체를 돌려준다. 변환 결과가 필요하면 let이다.",
+              code: `val r = "abc".also { it.uppercase() }
+println(r)`
             }
           ]
         },
@@ -1493,6 +1771,25 @@ preview: 76800`,
           ],
           pitfall: "apply에서 마지막 표현식이 Int라도 반환값은 원본 객체다. this가 여러 개 겹치는 DSL에서는 this@라벨로 명시할 수 있다.",
           practice: "Intent().apply { putExtra(\"id\", id) }처럼 설정 코드를 모은다.",
+          fill: `class Options {
+    var width = 0
+    var height = 0
+    var title = ""
+    override fun toString() = "$title \${width}x$height"
+}
+
+fun main() {
+    val options = Options().«apply» {
+        width = 320
+        height = 240
+        title = "preview"
+    }
+    println(options)
+    val area = options.«run» { width * height }
+    println(area)
+    val summary = «with»(options) { "$title: $area" }
+    println(summary)
+}`,
           quiz: [
             {
               q: "객체를 설정하고 같은 객체를 반환하고 싶다면?",
@@ -1616,6 +1913,24 @@ xy`,
           ],
           pitfall: "지역 val의 단순 null 검사는 if (x != null)로 충분하다(스마트 캐스트된다). ?.let은 var 프로퍼티처럼 스마트 캐스트가 안 되는 값이나 식의 결과를 바로 이어 쓸 때 쓴다. apply 안에서 바깥 클래스 멤버와 이름이 겹치면 어느 쪽인지 눈으로 구분되지 않는다.",
           practice: "binding.apply { title.text = name; button.setOnClickListener { ... } } 와 savedInstanceState?.getString(KEY)?.let { restore(it) } 가 흔한 형태다.",
+          fill: `data class User(val name: String, val age: Int)
+
+fun find(id: Int): User? = if (id == 1) User("Kim", 20) else null
+
+fun main() {
+    val label = find(1)?.«let» { "\${it.name}(\${it.age})" } ?: "없음"
+    println(label)
+    println(find(2)?.let { it.name } ?: "없음")
+
+    val adult = find(1)?.«takeIf» { it.age >= 19 }
+    println(adult?.name)
+    val input = "  "
+    println(input.takeIf { it.«isNotBlank»() } ?: "기본값")
+
+    val a: String? = "x"
+    val b: String? = "y"
+    if (a != null && b != null) println(a + b)
+}`,
           quiz: [
             {
               q: "객체를 설정한 뒤 그 객체 자신을 돌려받고, 람다 안에서는 this로 접근하려면?",
@@ -1636,6 +1951,21 @@ xy`,
               ],
               answer: 0,
               explain: "조건이 거짓이라 takeIf가 null을 돌려주고 Elvis 연산자가 \"none\"을 선택한다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "Kim과 없음이 모두 출력된다",
+                "Kim만 출력된다",
+                "없음만 출력된다"
+              ],
+              answer: 0,
+              explain: "let의 결과가 null이면 ?: 오른쪽도 실행된다. ?.let { } ?: 를 if-else처럼 쓰면 안 되는 이유다.",
+              code: `val name: String? = "Kim"
+name?.let {
+    println(it)
+    null
+} ?: println("없음")`
             }
           ]
         }

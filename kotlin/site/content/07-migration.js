@@ -124,11 +124,44 @@ false`,
           ],
           pitfall: "변환과 정리를 한 커밋에 섞으면 리뷰와 되돌리기가 어렵다. 파일 이름 변경(.java → .kt), 자동 변환, 관용구 정리를 커밋으로 나눈다. git이 이름 변경으로 인식해야 변경 이력(blame)이 유지된다. 타입을 non-null로 좁힐 때는 Java 호출부가 실제로 null을 넘기지 않는지 먼저 확인한다.",
           practice: "정리 순서: !!를 전부 검색해 제거 → var를 val로 → nullable 좁히기 → companion의 상수는 const val, 함수는 최상위로 → 익명 클래스는 람다로 → if-else 체인은 when으로 → 모델 클래스는 data class로.",
+          fill: `data class User(val name: String)
+
+class UserFormatterConverted {
+    private var prefix: String? = null
+    fun updatePrefix(prefix: String?) { this.prefix = prefix }
+    fun format(user: User?): String? {
+        if (user == null) { return null }
+        var result = ""
+        if (prefix != null) { result = prefix!! + " " }
+        result = result + user!!.name
+        return result
+    }
+    companion object {
+        fun isValid(name: String?): Boolean {
+            return name != null && name!!.length > 0
+        }
+    }
+}
+
+class UserFormatter(«private val» prefix: String? = null) {
+    fun format(«user: User»): String =
+        «listOfNotNull»(prefix, user.name).joinToString(" ")
+}
+
+fun «String?».isValidName(): Boolean = !isNullOrEmpty()
+
+fun main() {
+    val before = UserFormatterConverted().apply { updatePrefix("Dr.") }
+    println(before.format(User("Kim")))
+    println(UserFormatter("Dr.").format(User("Kim")))
+    println(UserFormatter().format(User("Lee")))
+    println("".isValidName())
+}`,
           quiz: [
             {
               q: "자동 변환 결과에 !!가 많이 생기는 이유는?",
               options: [
-                "Java 코드만으로는 null 가능 여부를 알 수 없어서",
+                "Java 코드에는 null 정보가 없어서",
                 "Kotlin이 !! 사용을 권장해서",
                 "변환기의 버그라서"
               ],
@@ -243,11 +276,32 @@ fun ellipsize(text: String, max: Int = 20): String =
           ],
           pitfall: "같은 클래스를 Java와 Kotlin 양쪽에서 오래 걸쳐 고치면 충돌이 잦다. 변환 중인 파일은 짧게 끝낸다. Kotlin data class를 Java에서 쓰면 copy의 기본 인자와 구조 분해를 쓸 수 없다. Lombok이 만든 getter는 Kotlin 컴파일러가 보지 못할 수 있으므로 Lombok 클래스는 먼저 Kotlin으로 옮긴다.",
           practice: "전환 순서의 예: 단위 테스트 → DTO와 모델(data class) → 유틸(최상위 함수, 확장 함수) → Repository(suspend, Flow) → ViewModel(StateFlow) → 화면(Compose는 화면 단위로 ComposeView에 끼워 넣기).",
+          fill: `suspend fun LegacyApi.fetchUser(id: String): User =
+    «suspendCancellableCoroutine» { cont ->
+        val call = getUser(id, object : LegacyCallback<User> {
+            override fun onSuccess(user: User) = cont.«resume»(user)
+            override fun onError(e: Exception) = cont.«resumeWithException»(e)
+        })
+        cont.«invokeOnCancellation» { call.cancel() }
+    }
+
+class UserRepository(private val api: LegacyApi, private val scope: CoroutineScope) {
+    suspend fun loadUser(id: String): User = api.fetchUser(id)
+
+    fun loadUserAsync(id: String): CompletableFuture<User> =
+        scope.«future» { loadUser(id) }
+}
+
+@file:JvmName("Strings")
+
+@JvmOverloads
+fun ellipsize(text: String, max: Int = 20): String =
+    if (text.length <= max) text else text.take(max - 1) + "…"`,
           quiz: [
             {
               q: "Java 코드에서 Kotlin의 suspend fun load()를 직접 호출하기 어려운 이유는?",
               options: [
-                "컴파일하면 Continuation 매개변수가 추가된 메서드가 되어서",
+                "Continuation 매개변수가 추가돼서",
                 "suspend 함수는 항상 private이라서",
                 "Java는 Kotlin 클래스를 볼 수 없어서"
               ],
@@ -257,9 +311,9 @@ fun ellipsize(text: String, max: Int = 20): String =
             {
               q: "점진적 전환에서 먼저 Kotlin으로 바꾸기 좋은 대상은?",
               options: [
-                "다른 코드에 의존을 적게 주는 말단(테스트, 모델, 유틸)",
-                "가장 큰 Activity",
-                "Application 클래스"
+                "데이터 모델과 유틸 클래스",
+                "코드가 가장 많은 Activity",
+                "모든 화면이 쓰는 Base 클래스"
               ],
               answer: 0,
               explain: "말단은 바꿔도 영향 범위가 작고, data class와 확장 함수의 이득을 바로 얻는다."
@@ -348,6 +402,17 @@ fun message(state: CameraUiState) = when (state) {
           ],
           pitfall: "예제는 완성된 CameraX 앱이 아니라 상태 모델 샘플이다. 실제 카메라에는 권한 처리, use case 바인딩, 파일 처리, lifecycle, 보안과 예외 처리가 필요하다.",
           practice: "포즈 가이드 + 타임캡슐 사진 앱: 먼저 촬영/갤러리/저장, 이후 Room/지도/알림 및 CI를 단계적으로 추가한다.",
+          fill: `data class Photo(val id: Long, val path: String)
+«sealed interface» CameraUiState {
+    «data object» NeedPermission : CameraUiState
+    data object Ready : CameraUiState
+    data class Captured(val photo: Photo) : CameraUiState
+}
+fun message(state: CameraUiState) = when (state) {
+    CameraUiState.NeedPermission -> "권한 필요"
+    CameraUiState.Ready -> "촬영 준비"
+    «is» CameraUiState.Captured -> state.photo.path
+}`,
           quiz: [
             {
               q: "상태를 sealed 타입으로 표현하는 장점은?",

@@ -1,4 +1,4 @@
-# 18강. Compose와 상태 관리
+# 19강. Compose와 상태 관리
 
 > 선언형 UI의 기본 문법, 상태 호이스팅, 부수 효과 처리를 View 시스템과 비교합니다.
 
@@ -11,6 +11,37 @@
 ~~~text
 @Composable · remember { mutableStateOf(...) } · by · recomposition
 ~~~
+
+### Java
+
+~~~java
+// 기존 View 기반 Java
+int count = 0;
+button.setOnClickListener(v -> {
+    count++;
+    label.setText("Count: " + count);
+});
+~~~
+
+### Kotlin
+
+~~~kotlin
+@Composable
+fun Counter() {
+    var count by remember { mutableStateOf(0) }
+    Button(onClick = { count++ }) {
+        Text("Count: $count")
+    }
+}
+~~~
+
+### 코드 따라가기
+
+1. Composable이 상태를 읽음
+2. remember가 Composition에 값 보존
+3. 클릭 람다가 상태를 수정
+4. Compose가 변경을 관찰하고 UI 재구성
+5. 필요한 Group을 갱신
 
 ### 개념 정리
 
@@ -67,37 +98,6 @@ val (count, setCount) = remember { mutableStateOf(0) }  // 값과 변경 함수�
 | RecyclerView | `LazyColumn` |
 | 커스텀 View | Composable과 `Canvas` |
 
-### Java
-
-~~~java
-// 기존 View 기반 Java
-int count = 0;
-button.setOnClickListener(v -> {
-    count++;
-    label.setText("Count: " + count);
-});
-~~~
-
-### Kotlin
-
-~~~kotlin
-@Composable
-fun Counter() {
-    var count by remember { mutableStateOf(0) }
-    Button(onClick = { count++ }) {
-        Text("Count: $count")
-    }
-}
-~~~
-
-### 코드 따라가기
-
-1. Composable이 상태를 읽음
-2. remember가 Composition에 값 보존
-3. 클릭 람다가 상태를 수정
-4. Compose가 변경을 관찰하고 UI 재구성
-5. 필요한 Group을 갱신
-
 ### 주의할 점
 
 일반 var만 변경하면 Compose가 자동 관찰하지 않는다. remember는 프로세스 종료 또는 Composition 제거를 버티는 저장소가 아니다. import getValue/setValue 필요.
@@ -105,6 +105,27 @@ fun Counter() {
 ### Android 실무에서는
 
 카운터, 입력폼, 접힘 여부 등 화면 내부 일시적 상태를 다룬다.
+
+### 직접 써 보기
+
+~~~kotlin
+____
+fun Counter() {
+    var count ____ ____ { ____(0) }
+    Button(onClick = { count++ }) {
+        Text("Count: $count")
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `@Composable`
+2. `by`
+3. `remember`
+4. `mutableStateOf`
+
+</details>
 
 ### 확인 문제
 
@@ -124,13 +145,13 @@ remember는 Composition 수명 내에서 값을 기억한다.
 
 **문제 2.** @Composable 함수 안에서 var count = 0 으로 선언하고 클릭할 때 count++ 하면?
 
-- 화면이 갱신되지 않는다. Compose가 관찰하는 State가 아니다
-- 정상적으로 갱신된다
+- 화면이 갱신되지 않는다
+- 클릭할 때마다 갱신된다
 - 컴파일 오류가 난다
 
 <details><summary>정답과 해설</summary>
 
-**화면이 갱신되지 않는다. Compose가 관찰하는 State가 아니다**
+**화면이 갱신되지 않는다**
 
 일반 변수는 변경을 알릴 방법이 없고, 재구성될 때마다 0으로 다시 초기화된다. remember { mutableStateOf(0) } 을 쓴다.
 
@@ -143,6 +164,41 @@ remember는 Composition 수명 내에서 값을 기억한다.
 ~~~text
 state · onEvent · Modifier · LazyColumn · items
 ~~~
+
+### Java
+
+~~~java
+// View 시스템: RecyclerView + Adapter
+// onBindViewHolder에서 값 바인딩과 클릭 리스너 설정
+holder.label.setText(name);
+holder.itemView.setOnClickListener(v -> onSelect(name));
+~~~
+
+### Kotlin
+
+~~~kotlin
+@Composable
+fun NameList(names: List<String>, onSelect: (String) -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(names) { name ->
+            Text(
+                text = name,
+                modifier = Modifier
+                    .clickable { onSelect(name) }
+                    .padding(16.dp)
+            )
+        }
+    }
+}
+~~~
+
+### 코드 따라가기
+
+1. 부모가 이름 목록과 선택 콜백 전달
+2. LazyColumn이 필요한 항목 구성
+3. items 람다에 각 name 전달
+4. Modifier 순서대로 클릭 영역과 여백 적용
+5. 클릭하면 상위 콜백 실행
 
 ### 개념 정리
 
@@ -198,41 +254,6 @@ fun CounterScreen(viewModel: CounterViewModel = viewModel()) {   // 상태를 �
 - 스크롤 위치는 `rememberLazyListState()`로 읽고 제어한다.
 - `verticalScroll`이 붙은 Column 안에 LazyColumn을 넣으면 높이를 정할 수 없어 예외가 난다.
 
-### Java
-
-~~~java
-// View 시스템: RecyclerView + Adapter
-// onBindViewHolder에서 값 바인딩과 클릭 리스너 설정
-holder.label.setText(name);
-holder.itemView.setOnClickListener(v -> onSelect(name));
-~~~
-
-### Kotlin
-
-~~~kotlin
-@Composable
-fun NameList(names: List<String>, onSelect: (String) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(names) { name ->
-            Text(
-                text = name,
-                modifier = Modifier
-                    .clickable { onSelect(name) }
-                    .padding(16.dp)
-            )
-        }
-    }
-}
-~~~
-
-### 코드 따라가기
-
-1. 부모가 이름 목록과 선택 콜백 전달
-2. LazyColumn이 필요한 항목 구성
-3. items 람다에 각 name 전달
-4. Modifier 순서대로 클릭 영역과 여백 적용
-5. 클릭하면 상위 콜백 실행
-
 ### 주의할 점
 
 상태를 무조건 모든 Composable에 저장하지 않는다. 변경 가능한 목록을 직접 수정하면 관찰되지 않을 수 있다. 안정적 key와 상태 소유권을 고려한다.
@@ -240,6 +261,33 @@ fun NameList(names: List<String>, onSelect: (String) -> Unit) {
 ### Android 실무에서는
 
 사진 가이드 목록에서 항목 선택 이벤트만 ViewModel에 전달한다.
+
+### 직접 써 보기
+
+~~~kotlin
+@Composable
+fun NameList(names: List<String>, onSelect: ____) {
+    ____(modifier = Modifier.fillMaxSize()) {
+        ____(names) { name ->
+            Text(
+                text = name,
+                modifier = Modifier
+                    .____ { onSelect(name) }
+                    .padding(16.dp)
+            )
+        }
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `(String) -> Unit`
+2. `LazyColumn`
+3. `items`
+4. `clickable`
+
+</details>
 
 ### 확인 문제
 
@@ -259,13 +307,13 @@ fun NameList(names: List<String>, onSelect: (String) -> Unit) {
 
 **문제 2.** Modifier.padding(16.dp).clickable { } 와 Modifier.clickable { }.padding(16.dp) 의 차이는?
 
-- 앞은 여백 안쪽만, 뒤는 여백까지 클릭 영역이다
-- 차이가 없다
-- 앞의 코드는 컴파일되지 않는다
+- 뒤쪽만 여백까지 클릭 영역이다
+- 앞쪽만 여백까지 클릭 영역이다
+- 둘 다 여백까지 클릭 영역이다
 
 <details><summary>정답과 해설</summary>
 
-**앞은 여백 안쪽만, 뒤는 여백까지 클릭 영역이다**
+**뒤쪽만 여백까지 클릭 영역이다**
 
 Modifier는 쓴 순서대로 바깥에서 안으로 적용된다. clickable을 먼저 쓰면 그 뒤의 padding까지 클릭 영역에 들어간다.
 
@@ -278,47 +326,6 @@ Modifier는 쓴 순서대로 바깥에서 안으로 적용된다. clickable을 �
 ~~~text
 rememberSaveable { mutableStateOf("") } · LaunchedEffect(key) { } · DisposableEffect(key) { onDispose { } } · rememberCoroutineScope()
 ~~~
-
-### 개념 정리
-
-Composable 함수는 상태가 바뀔 때마다, 순서와 횟수를 예측할 수 없게 다시 호출된다. 그래서 본문에서 네트워크 호출이나 리스너 등록을 직접 하면 여러 번 실행된다. LaunchedEffect는 화면 구성에 들어올 때 코루틴을 시작하고, key가 바뀌면 취소한 뒤 다시 시작하며, 구성에서 빠지면 취소한다. DisposableEffect는 등록과 해제가 짝을 이루는 작업에 쓴다. 클릭 같은 이벤트 핸들러에서 코루틴을 시작하려면 rememberCoroutineScope를 쓴다. remember는 구성 변경(회전)에서 값을 잃고, rememberSaveable은 Bundle에 저장했다가 복원한다.
-
-#### Effect API
-
-| API | 실행되는 때 | 용도 |
-| --- | --- | --- |
-| `LaunchedEffect(key) { }` | 구성에 들어올 때. key가 바뀌면 취소하고 다시 | suspend 작업: 로딩, 스낵바, 애니메이션 |
-| `rememberCoroutineScope()` | – | 클릭 같은 이벤트 핸들러에서 코루틴 시작 |
-| `DisposableEffect(key) { onDispose { } }` | 들어올 때와 나갈 때 | 리스너와 옵저버의 등록과 해제 |
-| `SideEffect { }` | 재구성이 성공할 때마다 | Compose 상태를 외부 객체에 알릴 때 |
-| `produceState(초기값) { value = ... }` | 구성에 들어올 때 | suspend로 얻는 값을 State로 |
-| `derivedStateOf { }` | 읽는 State가 바뀔 때 | 자주 바뀌는 값에서 덜 바뀌는 값을 계산 |
-| `snapshotFlow { state }` | – | State를 Flow로 |
-| `rememberUpdatedState(x)` | – | 오래 도는 effect 안에서 최신 값이나 람다를 참조 |
-
-#### key 고르기
-
-| key | 뜻 |
-| --- | --- |
-| `Unit` | 구성에 들어올 때 한 번. 화면에 다시 들어오면 또 실행된다 |
-| 값 하나(`photoId`) | 그 값이 바뀌면 취소하고 다시 시작 |
-| 값 여러 개 | 하나라도 바뀌면 다시 시작 |
-
-- effect 안에서 쓰는 값 중 바뀌었을 때 다시 실행해야 하는 것은 key에 넣는다. 다시 실행할 필요는 없지만 최신 값이 필요하면 `rememberUpdatedState`를 쓴다.
-
-#### rememberSaveable에 넣을 수 있는 것
-
-- 기본 타입, String, Parcelable(`@Parcelize`), Serializable, 그리고 이들의 리스트.
-- `@Serializable` 클래스는 `rememberSerializable`로 저장한다. 그 밖의 타입은 `Saver`를 만들어 넘긴다(`listSaver`, `mapSaver`).
-- Bundle에는 크기 한도가 있다. 큰 데이터 대신 ID만 저장하고 내용은 다시 조회한다.
-
-#### 상태를 두는 곳
-
-| 상태 | 위치 |
-| --- | --- |
-| 서버나 DB에서 온 데이터, 화면 로직의 상태 | ViewModel(StateFlow) |
-| 입력 중인 텍스트, 선택한 탭, 펼침 여부 | `rememberSaveable` |
-| 애니메이션 진행 값 같은 순간 상태 | `remember` |
 
 ### Java
 
@@ -373,6 +380,47 @@ fun DetailScreen(photoId: Long, viewModel: DetailViewModel, snackbar: SnackbarHo
 4. 버튼 클릭은 Composable 본문 밖이므로 rememberCoroutineScope로 코루틴을 시작
 5. 화면을 회전하면 memo가 Bundle에서 복원됨
 
+### 개념 정리
+
+Composable 함수는 상태가 바뀔 때마다, 순서와 횟수를 예측할 수 없게 다시 호출된다. 그래서 본문에서 네트워크 호출이나 리스너 등록을 직접 하면 여러 번 실행된다. LaunchedEffect는 화면 구성에 들어올 때 코루틴을 시작하고, key가 바뀌면 취소한 뒤 다시 시작하며, 구성에서 빠지면 취소한다. DisposableEffect는 등록과 해제가 짝을 이루는 작업에 쓴다. 클릭 같은 이벤트 핸들러에서 코루틴을 시작하려면 rememberCoroutineScope를 쓴다. remember는 구성 변경(회전)에서 값을 잃고, rememberSaveable은 Bundle에 저장했다가 복원한다.
+
+#### Effect API
+
+| API | 실행되는 때 | 용도 |
+| --- | --- | --- |
+| `LaunchedEffect(key) { }` | 구성에 들어올 때. key가 바뀌면 취소하고 다시 | suspend 작업: 로딩, 스낵바, 애니메이션 |
+| `rememberCoroutineScope()` | – | 클릭 같은 이벤트 핸들러에서 코루틴 시작 |
+| `DisposableEffect(key) { onDispose { } }` | 들어올 때와 나갈 때 | 리스너와 옵저버의 등록과 해제 |
+| `SideEffect { }` | 재구성이 성공할 때마다 | Compose 상태를 외부 객체에 알릴 때 |
+| `produceState(초기값) { value = ... }` | 구성에 들어올 때 | suspend로 얻는 값을 State로 |
+| `derivedStateOf { }` | 읽는 State가 바뀔 때 | 자주 바뀌는 값에서 덜 바뀌는 값을 계산 |
+| `snapshotFlow { state }` | – | State를 Flow로 |
+| `rememberUpdatedState(x)` | – | 오래 도는 effect 안에서 최신 값이나 람다를 참조 |
+
+#### key 고르기
+
+| key | 뜻 |
+| --- | --- |
+| `Unit` | 구성에 들어올 때 한 번. 화면에 다시 들어오면 또 실행된다 |
+| 값 하나(`photoId`) | 그 값이 바뀌면 취소하고 다시 시작 |
+| 값 여러 개 | 하나라도 바뀌면 다시 시작 |
+
+- effect 안에서 쓰는 값 중 바뀌었을 때 다시 실행해야 하는 것은 key에 넣는다. 다시 실행할 필요는 없지만 최신 값이 필요하면 `rememberUpdatedState`를 쓴다.
+
+#### rememberSaveable에 넣을 수 있는 것
+
+- 기본 타입, String, Parcelable(`@Parcelize`), Serializable, 그리고 이들의 리스트.
+- `@Serializable` 클래스는 `rememberSerializable`로 저장한다. 그 밖의 타입은 `Saver`를 만들어 넘긴다(`listSaver`, `mapSaver`).
+- Bundle에는 크기 한도가 있다. 큰 데이터 대신 ID만 저장하고 내용은 다시 조회한다.
+
+#### 상태를 두는 곳
+
+| 상태 | 위치 |
+| --- | --- |
+| 서버나 DB에서 온 데이터, 화면 로직의 상태 | ViewModel(StateFlow) |
+| 입력 중인 텍스트, 선택한 탭, 펼침 여부 | `rememberSaveable` |
+| 애니메이션 진행 값 같은 순간 상태 | `remember` |
+
 ### 주의할 점
 
 LaunchedEffect(Unit)은 화면에 들어올 때마다 실행된다. 뒤로 돌아왔을 때 다시 로딩되는 원인이 흔히 이것이다. 한 번만 필요한 로딩은 ViewModel의 init이나 stateIn에 둔다. rememberSaveable에는 Bundle에 들어갈 수 있는 타입(기본형, String, Parcelable)만 넣는다.
@@ -380,6 +428,46 @@ LaunchedEffect(Unit)은 화면에 들어올 때마다 실행된다. 뒤로 돌�
 ### Android 실무에서는
 
 입력 중인 텍스트, 스크롤 위치, 선택한 탭은 rememberSaveable에, 서버에서 받은 데이터는 ViewModel에 둔다.
+
+### 직접 써 보기
+
+~~~kotlin
+@Composable
+fun DetailScreen(photoId: Long, viewModel: DetailViewModel, snackbar: SnackbarHostState) {
+    var memo by ____ { mutableStateOf("") }
+    val scope = ____()
+
+    ____(photoId) {
+        viewModel.load(photoId)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    ____(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        ____ { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Column {
+        TextField(value = memo, onValueChange = { memo = it })
+        Button(onClick = {
+            scope.launch { snackbar.showSnackbar("저장됨") }
+        }) { Text("저장") }
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `rememberSaveable`
+2. `rememberCoroutineScope`
+3. `LaunchedEffect`
+4. `DisposableEffect`
+5. `onDispose`
+
+</details>
 
 ### 확인 문제
 
@@ -401,7 +489,7 @@ Composable은 몇 번이든 다시 실행될 수 있다. 한 번만 일어나야
 
 - rememberSaveable
 - remember
-- 일반 var
+- LaunchedEffect
 
 <details><summary>정답과 해설</summary>
 
@@ -422,6 +510,207 @@ remember는 Activity가 다시 만들어지면 값을 잃는다. rememberSaveabl
 **userId 값이 바뀔 때**
 
 key가 바뀌면 진행 중이던 코루틴을 취소하고 새로 시작한다. key가 같으면 재구성에도 유지된다.
+
+</details>
+
+## 4. Compose 성능: 재구성 건너뛰기와 상태 읽기 위치 (심화)
+
+**한 줄 요약:** 재구성은 상태를 읽은 곳에서 일어난다. 자주 바뀌는 값은 읽는 위치를 아래로, 늦게 옮긴다. 목록에는 key를, 자주 바뀌는 값에서 계산한 조건에는 derivedStateOf를 쓴다.
+
+~~~text
+items(list, key = { it.id }) · remember { derivedStateOf { } } · Modifier.offset { } · @Immutable
+~~~
+
+### Java
+
+~~~java
+// RecyclerView에서 같은 고민을 하던 자리
+class PhotoDiff extends DiffUtil.ItemCallback<Photo> {
+    @Override public boolean areItemsTheSame(Photo a, Photo b) {
+        return a.getId() == b.getId();          // key = { it.id }
+    }
+    @Override public boolean areContentsTheSame(Photo a, Photo b) {
+        return a.equals(b);                      // 인자가 같으면 건너뛰기
+    }
+}
+~~~
+
+### Kotlin
+
+~~~kotlin
+@Composable
+fun PhotoList(photos: List<Photo>, onClick: (Long) -> Unit) {
+    val listState = rememberLazyListState()
+
+    // 스크롤할 때마다 바뀌는 값에서, 드물게 바뀌는 Boolean만 뽑는다
+    val showTopButton by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 5 }
+    }
+
+    Box {
+        LazyColumn(state = listState) {
+            items(photos, key = { it.id }) { photo ->     // 항목의 정체성
+                PhotoRow(photo, onClick = { onClick(photo.id) })
+            }
+        }
+        if (showTopButton) TopButton(listState)
+    }
+}
+
+@Composable
+fun Parallax(scroll: () -> Int) {                         // 값 대신 람다로 받기
+    Image(
+        painter = painterResource(R.drawable.header),
+        contentDescription = null,
+        modifier = Modifier.offset { IntOffset(0, -scroll() / 2) }   // 배치 단계에서 읽기
+    )
+}
+~~~
+
+### 코드 따라가기
+
+1. listState는 스크롤할 때마다 바뀜
+2. derivedStateOf가 조건의 결과가 바뀔 때만 읽는 쪽에 알림
+3. key 덕분에 항목이 이동해도 같은 항목으로 인식
+4. PhotoRow는 photo가 같으면 재구성을 건너뜀
+5. offset 람다 안에서 읽으면 재구성 없이 배치만 다시 수행
+
+### 개념 정리
+
+Compose는 상태를 읽은 Composable만 다시 실행하고, 다시 실행하더라도 인자가 그대로인 자식은 건너뛴다. Kotlin 2.0.20부터는 모든 재시작 가능한 Composable이 건너뛰기 대상이다(strong skipping). 안정적인 타입은 equals로, 불안정한 타입은 같은 객체인지(===)로 비교한다. 그래서 성능 문제의 대부분은 스크롤 위치처럼 매 프레임 바뀌는 값을 너무 위에서 읽거나, 매번 새 리스트를 만들어 넘기는 데서 나온다.
+
+#### 화면을 그리는 세 단계
+
+| 단계 | 하는 일 | 여기서 상태를 읽으면 |
+| --- | --- | --- |
+| Composition | Composable을 실행해 무엇을 그릴지 정한다 | 재구성부터 다시 |
+| Layout | 크기와 위치를 정한다 | 배치부터 다시. 재구성은 건너뛴다 |
+| Drawing | 그린다 | 그리기만 다시 |
+
+- 자주 바뀌는 값일수록 늦은 단계에서 읽는다. `Modifier.offset { }`은 배치, `Modifier.graphicsLayer { }`와 `drawBehind { }`는 그리기 단계다.
+
+#### 재구성을 건너뛰는 조건
+
+| 인자의 종류 | 비교 방법 | 예 |
+| --- | --- | --- |
+| 안정적(stable) | `equals` | 기본 타입, String, val만 가진 data class, 람다 |
+| 불안정(unstable) | `===` | `List`, `Map` 같은 컬렉션 인터페이스, var를 가진 클래스, Compose를 쓰지 않는 모듈의 클래스 |
+
+- Kotlin 2.0.20부터 기본인 strong skipping 덕분에 불안정한 인자가 있어도 같은 객체면 건너뛴다. 람다도 자동으로 기억된다.
+- 그래서 리스트를 화면 본문에서 매번 새로 만들지 않는 것이 중요하다. 정렬과 필터는 ViewModel이나 `remember(list) { }`에서 한다.
+- `@Immutable`과 `@Stable`은 ===가 아니라 equals로 비교하게 만들고 싶을 때만 붙인다. 사실이 아닌 클래스에 붙이면 화면이 갱신되지 않는다.
+
+#### 상황별 해결
+
+| 증상 | 원인 | 고치는 방법 |
+| --- | --- | --- |
+| 항목 하나를 바꾸면 목록이 통째로 재구성 | key가 없다 | `items(list, key = { it.id })` |
+| 스크롤할 때마다 화면 전체가 재구성 | 위쪽에서 스크롤 값을 읽는다 | `derivedStateOf`, 또는 값 대신 `() -> Int`를 넘긴다 |
+| 입력할 때마다 느려진다 | 본문에서 정렬, 필터 | `remember(list, query) { }`나 ViewModel로 |
+| 처음 실행이 느리다 | 아직 컴파일되지 않은 코드 | Baseline Profile |
+
+#### remember, derivedStateOf 고르기
+
+| 하려는 일 | 쓸 것 |
+| --- | --- |
+| 입력이 바뀔 때마다 다시 계산하고 저장 | `remember(input) { 계산 }` |
+| 자주 바뀌는 상태에서 드물게 바뀌는 결과를 뽑기 | `remember { derivedStateOf { } }` |
+| 값의 변화를 코루틴에서 처리 | `snapshotFlow { }` |
+
+#### 측정하는 순서
+
+- 릴리스 빌드로 느린지 먼저 확인한다. 디버그 빌드는 원래 느리다.
+- Layout Inspector에서 재구성 횟수와 건너뛴 횟수를 본다.
+- 숫자로 비교하려면 Macrobenchmark로 프레임 시간을 잰다.
+
+### 주의할 점
+
+derivedStateOf는 입력이 결과보다 자주 바뀔 때만 이득이다. 단순히 두 값을 합치는 데 쓰면 비용만 든다. 디버그 빌드의 느린 화면으로 판단하지 않는다. 릴리스 빌드에서 측정한다.
+
+### Android 실무에서는
+
+Layout Inspector의 재구성 횟수로 원인을 찾은 뒤 고친다. 화면이 느릴 때 먼저 볼 것은 목록의 key, 본문에서 하는 정렬과 필터, 스크롤 값을 읽는 위치다.
+
+### 직접 써 보기
+
+~~~kotlin
+@Composable
+fun PhotoList(photos: List<Photo>, onClick: (Long) -> Unit) {
+    val listState = rememberLazyListState()
+
+    val showTopButton by remember {
+        ____ { listState.firstVisibleItemIndex > 5 }
+    }
+
+    Box {
+        LazyColumn(state = listState) {
+            items(photos, key = { it.____ }) { photo ->
+                PhotoRow(photo, onClick = { onClick(photo.id) })
+            }
+        }
+        if (showTopButton) TopButton(listState)
+    }
+}
+
+@Composable
+fun Parallax(scroll: () -> Int) {
+    Image(
+        painter = painterResource(R.drawable.header),
+        contentDescription = null,
+        modifier = Modifier.offset ____ IntOffset(0, -scroll() / 2) }
+    )
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `derivedStateOf`
+2. `id`
+3. `{`
+
+</details>
+
+### 확인 문제
+
+**문제 1.** Modifier.offset(y = scroll.dp) 대신 Modifier.offset { } 람다를 쓰는 이유는?
+
+- 재구성 없이 배치 단계에서만 값을 읽어서
+- 람다를 쓰면 애니메이션이 자동으로 붙어서
+- dp를 px로 바꿀 필요가 없어서
+
+<details><summary>정답과 해설</summary>
+
+**재구성 없이 배치 단계에서만 값을 읽어서**
+
+람다 버전은 상태를 배치 단계에서 읽는다. 스크롤마다 Composable을 다시 실행하지 않는다.
+
+</details>
+
+**문제 2.** derivedStateOf가 맞는 상황은?
+
+- 스크롤 위치에서 버튼 표시 여부를 계산할 때
+- firstName과 lastName을 이어 붙일 때
+- 서버에서 목록을 불러올 때
+
+<details><summary>정답과 해설</summary>
+
+**스크롤 위치에서 버튼 표시 여부를 계산할 때**
+
+입력(스크롤 위치)은 매우 자주 바뀌고 결과(표시 여부)는 드물게 바뀔 때 재구성 횟수가 줄어든다.
+
+</details>
+
+**문제 3.** strong skipping에서 List<Photo> 같은 불안정한 인자는 어떻게 비교되나?
+
+- 같은 객체인지(===)로 비교한다
+- equals로 요소를 전부 비교한다
+- 비교하지 않고 항상 재구성한다
+
+<details><summary>정답과 해설</summary>
+
+**같은 객체인지(===)로 비교한다**
+
+불안정한 타입은 참조로 비교한다. 내용이 같아도 매번 새 리스트를 만들어 넘기면 건너뛰지 못한다.
 
 </details>
 

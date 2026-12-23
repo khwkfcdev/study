@@ -35,13 +35,14 @@
 
 ## 06 · Android 실무
 
-- [18강. Compose와 상태 관리](lessons/18-compose.md) (3개 주제)
-- [19강. MVVM, UDF, 상태 설계](lessons/19-architecture.md) (3개 주제)
-- [20강. Hilt, Room, Retrofit, DataStore, Navigation](lessons/20-android-libraries.md) (4개 주제)
-- [21강. 테스트](lessons/21-testing.md) (2개 주제)
+- [18강. 프로젝트 설정과 JSON](lessons/18-project-setup.md) (2개 주제)
+- [19강. Compose와 상태 관리](lessons/19-compose.md) (4개 주제)
+- [20강. MVVM, UDF, 상태 설계](lessons/20-architecture.md) (3개 주제)
+- [21강. Hilt, Room, Retrofit, DataStore, Navigation](lessons/21-android-libraries.md) (4개 주제)
+- [22강. 테스트](lessons/22-testing.md) (3개 주제)
 
 ## 07 · Java → Kotlin 전환
 
-- [22강. 전환 실전과 포트폴리오](lessons/22-migration.md) (3개 주제)
+- [23강. 전환 실전과 포트폴리오](lessons/23-migration.md) (3개 주제)
 
-총 22강, 77개 주제, 확인 문제 166개. [Java → Kotlin 대응표](CHEATSHEET.md) · [기호 사전](SYNTAX.md) · [학습실 안내](README.md)
+총 23강, 81개 주제, 확인 문제 201개. [Java → Kotlin 대응표](CHEATSHEET.md) · [기호 사전](SYNTAX.md) · [학습실 안내](README.md)

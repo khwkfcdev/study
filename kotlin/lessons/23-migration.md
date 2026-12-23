@@ -1,4 +1,4 @@
-# 22강. 전환 실전과 포트폴리오
+# 23강. 전환 실전과 포트폴리오
 
 > 자동 변환 뒤에 손봐야 할 것, Java와 Kotlin이 섞인 프로젝트의 운영 방법, 배운 것을 앱 하나로 증명하는 방법을 다룹니다.
 
@@ -11,44 +11,6 @@
 ~~~text
 !! 제거 · String? → String · var → val · companion → 최상위 함수 · 익명 클래스 → 람다 · if-else 체인 → when
 ~~~
-
-### 개념 정리
-
-변환기는 Java 코드에서 null 여부를 알 수 없으면 nullable 타입과 !!를 넣는다. static 멤버는 모두 companion object로, 필드와 getter/setter는 프로퍼티로 옮기지만 val로 만들 수 있는지는 판단하지 못한다. 변환 뒤에 할 일은 타입을 좁히는 것이다. null이 될 수 없는 값은 non-null로, 바뀌지 않는 값은 val로, 상태 없는 유틸은 최상위 함수나 확장 함수로 바꾼다. 한 번에 한 가지씩, 컴파일과 테스트를 통과시키며 진행한다.
-
-#### 변환기의 결과와 사람이 할 일
-
-| Java 코드 | 변환 결과 | 고칠 것 |
-| --- | --- | --- |
-| null 정보가 없는 타입 | `T?`와 `!!` | 호출하는 쪽을 확인해 non-null로 좁힌다 |
-| 필드와 getter/setter | var 프로퍼티 | 바뀌지 않으면 val로, 생성자로 옮긴다 |
-| static 멤버 | companion object | 유틸 함수는 최상위로, 상수는 `const val`로 |
-| 익명 클래스 | `object : X { }` | 메서드가 하나면 람다로 |
-| 인덱스 for 문 | while이나 범위 for | `indices`, `withIndex()`, 컬렉션 함수로 |
-| if-else 체인 | 그대로 | 값을 돌려주는 when으로 |
-| 문자열 연결 | 그대로 | 문자열 템플릿으로 |
-| getter/setter만 있는 클래스 | 일반 class | data class로 |
-| 오버로드, 빌더 | 그대로 | 기본 인자와 이름 붙인 인자로 |
-| Stream | 그대로 | 컬렉션 함수로 |
-
-#### !!를 없애는 방법
-
-| 상황 | 바꿀 코드 |
-| --- | --- |
-| 실제로 null이 올 수 없다 | 타입을 non-null로 |
-| null이면 쓸 기본값이 있다 | `x ?: 기본값` |
-| null이면 할 일이 없다 | `x?.f()`, `x?.let { }`, `x ?: return` |
-| null이면 버그다 | `requireNotNull(x) { "이유" }` |
-| 선언할 때 값을 줄 수 없다 | `lateinit var`, `by lazy` |
-
-#### 변환 직후 확인할 것
-
-- 비교 연산자: Java의 `==`(참조 비교)는 `===`로, `equals()`는 `==`로 변환된다. 값 비교를 의도한 곳인데 `===`가 남아 있지 않은지 본다.
-- Java 호출부: 필드가 프로퍼티가 되면서 `obj.field`가 `obj.getField()`로, static 호출이 `Foo.Companion.f()`로 바뀐다.
-- 상속: 클래스가 final이 된다. 다른 클래스가 상속하고 있었다면 `open`을 붙인다.
-- 어노테이션: 필드에 붙던 것이 프로퍼티에 붙는다. 필요하면 `@field:`로 지정한다.
-- Parcelable 구현은 `@Parcelize`로 바꾼다.
-- 변환할 때마다 컴파일하고 테스트를 돌린다.
 
 ### Java
 
@@ -129,6 +91,44 @@ false
 4. 문자열 조립은 listOfNotNull과 joinToString으로 대체
 5. static 유틸은 확장 함수나 최상위 함수로 이동
 
+### 개념 정리
+
+변환기는 Java 코드에서 null 여부를 알 수 없으면 nullable 타입과 !!를 넣는다. static 멤버는 모두 companion object로, 필드와 getter/setter는 프로퍼티로 옮기지만 val로 만들 수 있는지는 판단하지 못한다. 변환 뒤에 할 일은 타입을 좁히는 것이다. null이 될 수 없는 값은 non-null로, 바뀌지 않는 값은 val로, 상태 없는 유틸은 최상위 함수나 확장 함수로 바꾼다. 한 번에 한 가지씩, 컴파일과 테스트를 통과시키며 진행한다.
+
+#### 변환기의 결과와 사람이 할 일
+
+| Java 코드 | 변환 결과 | 고칠 것 |
+| --- | --- | --- |
+| null 정보가 없는 타입 | `T?`와 `!!` | 호출하는 쪽을 확인해 non-null로 좁힌다 |
+| 필드와 getter/setter | var 프로퍼티 | 바뀌지 않으면 val로, 생성자로 옮긴다 |
+| static 멤버 | companion object | 유틸 함수는 최상위로, 상수는 `const val`로 |
+| 익명 클래스 | `object : X { }` | 메서드가 하나면 람다로 |
+| 인덱스 for 문 | while이나 범위 for | `indices`, `withIndex()`, 컬렉션 함수로 |
+| if-else 체인 | 그대로 | 값을 돌려주는 when으로 |
+| 문자열 연결 | 그대로 | 문자열 템플릿으로 |
+| getter/setter만 있는 클래스 | 일반 class | data class로 |
+| 오버로드, 빌더 | 그대로 | 기본 인자와 이름 붙인 인자로 |
+| Stream | 그대로 | 컬렉션 함수로 |
+
+#### !!를 없애는 방법
+
+| 상황 | 바꿀 코드 |
+| --- | --- |
+| 실제로 null이 올 수 없다 | 타입을 non-null로 |
+| null이면 쓸 기본값이 있다 | `x ?: 기본값` |
+| null이면 할 일이 없다 | `x?.f()`, `x?.let { }`, `x ?: return` |
+| null이면 버그다 | `requireNotNull(x) { "이유" }` |
+| 선언할 때 값을 줄 수 없다 | `lateinit var`, `by lazy` |
+
+#### 변환 직후 확인할 것
+
+- 비교 연산자: Java의 `==`(참조 비교)는 `===`로, `equals()`는 `==`로 변환된다. 값 비교를 의도한 곳인데 `===`가 남아 있지 않은지 본다.
+- Java 호출부: 필드가 프로퍼티가 되면서 `obj.field`가 `obj.getField()`로, static 호출이 `Foo.Companion.f()`로 바뀐다.
+- 상속: 클래스가 final이 된다. 다른 클래스가 상속하고 있었다면 `open`을 붙인다.
+- 어노테이션: 필드에 붙던 것이 프로퍼티에 붙는다. 필요하면 `@field:`로 지정한다.
+- Parcelable 구현은 `@Parcelize`로 바꾼다.
+- 변환할 때마다 컴파일하고 테스트를 돌린다.
+
 ### 주의할 점
 
 변환과 정리를 한 커밋에 섞으면 리뷰와 되돌리기가 어렵다. 파일 이름 변경(.java → .kt), 자동 변환, 관용구 정리를 커밋으로 나눈다. git이 이름 변경으로 인식해야 변경 이력(blame)이 유지된다. 타입을 non-null로 좁힐 때는 Java 호출부가 실제로 null을 넘기지 않는지 먼저 확인한다.
@@ -137,17 +137,64 @@ false
 
 정리 순서: !!를 전부 검색해 제거 → var를 val로 → nullable 좁히기 → companion의 상수는 const val, 함수는 최상위로 → 익명 클래스는 람다로 → if-else 체인은 when으로 → 모델 클래스는 data class로.
 
+### 직접 써 보기
+
+~~~kotlin
+data class User(val name: String)
+
+class UserFormatterConverted {
+    private var prefix: String? = null
+    fun updatePrefix(prefix: String?) { this.prefix = prefix }
+    fun format(user: User?): String? {
+        if (user == null) { return null }
+        var result = ""
+        if (prefix != null) { result = prefix!! + " " }
+        result = result + user!!.name
+        return result
+    }
+    companion object {
+        fun isValid(name: String?): Boolean {
+            return name != null && name!!.length > 0
+        }
+    }
+}
+
+class UserFormatter(____ prefix: String? = null) {
+    fun format(____): String =
+        ____(prefix, user.name).joinToString(" ")
+}
+
+fun ____.isValidName(): Boolean = !isNullOrEmpty()
+
+fun main() {
+    val before = UserFormatterConverted().apply { updatePrefix("Dr.") }
+    println(before.format(User("Kim")))
+    println(UserFormatter("Dr.").format(User("Kim")))
+    println(UserFormatter().format(User("Lee")))
+    println("".isValidName())
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `private val`
+2. `user: User`
+3. `listOfNotNull`
+4. `String?`
+
+</details>
+
 ### 확인 문제
 
 **문제 1.** 자동 변환 결과에 !!가 많이 생기는 이유는?
 
-- Java 코드만으로는 null 가능 여부를 알 수 없어서
+- Java 코드에는 null 정보가 없어서
 - Kotlin이 !! 사용을 권장해서
 - 변환기의 버그라서
 
 <details><summary>정답과 해설</summary>
 
-**Java 코드만으로는 null 가능 여부를 알 수 없어서**
+**Java 코드에는 null 정보가 없어서**
 
 변환기는 안전한 쪽(nullable)으로 옮기고, 원래 코드가 검사 없이 쓰던 곳에 !!를 넣는다. 사람이 타입을 좁혀야 한다.
 
@@ -174,45 +221,6 @@ false
 ~~~text
 suspendCancellableCoroutine · cont.resume / resumeWithException · scope.future { } · @file:JvmName · @JvmOverloads
 ~~~
-
-### 개념 정리
-
-Kotlin과 Java는 같은 모듈에서 서로 호출할 수 있어 점진적으로 전환할 수 있다. 다른 코드에 의존을 적게 주는 말단(모델, 유틸, 테스트)부터 바꾸면 영향 범위가 작다. Java가 계속 호출해야 하는 Kotlin API에는 @JvmStatic, @JvmOverloads로 Java 관례에 맞는 시그니처를 준다. Java는 suspend 함수를 직접 호출하기 어려우므로(Continuation 인자가 추가된다) Java 쪽에 노출할 때는 콜백이나 CompletableFuture로 감싼 함수를 따로 둔다. 반대로 Java의 콜백 API는 suspendCancellableCoroutine으로 감싸 suspend 함수로 만든다.
-
-#### 경계에서 생기는 일과 대응
-
-| 방향 | 불편한 점 | 대응 |
-| --- | --- | --- |
-| Java가 Kotlin을 부를 때 | 기본 인자를 쓸 수 없다 | `@JvmOverloads` |
-|  | companion 멤버 호출이 길다 | `@JvmStatic`, `const val`, `@JvmField` |
-|  | 최상위 함수의 클래스 이름이 `FooKt`다 | `@file:JvmName("Foo")` |
-|  | suspend 함수를 부르기 어렵다 | Future나 콜백을 돌려주는 함수를 따로 둔다 |
-|  | 함수 타입 인자가 `Function1`으로 보인다 | fun interface로 선언한다 |
-|  | checked exception을 catch할 수 없다 | `@Throws` |
-| Kotlin이 Java를 부를 때 | null 여부를 알 수 없다 | Java에 `@Nullable`, `@NonNull`을 붙인다 |
-|  | 콜백 방식 API다 | suspend 함수나 Flow로 감싼다 |
-
-#### 콜백을 코루틴으로 바꾸는 도구
-
-| Java API의 형태 | Kotlin 래퍼 |
-| --- | --- |
-| 결과를 한 번 주는 콜백(onSuccess, onError) | `suspendCancellableCoroutine { cont -> }` |
-| 여러 번 불리는 리스너 | `callbackFlow { trySend(x); awaitClose { 리스너 해제 } }` |
-| `CompletableFuture`, `ListenableFuture`, Play Services의 `Task` | 각 통합 라이브러리의 `await()` 확장 |
-| RxJava의 Single, Observable | kotlinx-coroutines-rx3의 `await()`, `asFlow()` |
-
-#### 전환 전략
-
-- 새 파일은 Kotlin으로 쓴다.
-- 기존 Java 파일은 고칠 일이 생겼을 때 변환한다. 건드릴 일이 없는 안정된 코드는 그대로 둬도 된다.
-- 순서는 다른 코드에 의존을 적게 주는 것부터다. 테스트, 모델, 유틸, 데이터 계층, ViewModel, 화면 순이 일반적이다.
-- 화면은 Compose로 한꺼번에 바꾸지 않아도 된다. XML 레이아웃 안에 `ComposeView`를 두거나 Compose 안에 `AndroidView`를 두어 화면 단위로 옮긴다.
-
-#### 빌드와 팀 운영
-
-- Kotlin Gradle 플러그인을 추가하고 어노테이션 프로세서를 KSP로 옮긴다.
-- 혼용 기간에는 컴파일 시간이 늘어난다.
-- ktlint나 detekt로 스타일을 맞추고, 리뷰에서 Kotlin 문법으로 쓴 Java 코드(`!!`, 불필요한 var와 nullable)를 걸러 낸다.
 
 ### Java
 
@@ -265,6 +273,45 @@ fun ellipsize(text: String, max: Int = 20): String =
 3. Java는 suspend를 직접 부르기 어려우므로 CompletableFuture를 돌려주는 함수를 제공
 4. @file:JvmName과 @JvmOverloads로 Java에서 정적 유틸처럼 호출
 
+### 개념 정리
+
+Kotlin과 Java는 같은 모듈에서 서로 호출할 수 있어 점진적으로 전환할 수 있다. 다른 코드에 의존을 적게 주는 말단(모델, 유틸, 테스트)부터 바꾸면 영향 범위가 작다. Java가 계속 호출해야 하는 Kotlin API에는 @JvmStatic, @JvmOverloads로 Java 관례에 맞는 시그니처를 준다. Java는 suspend 함수를 직접 호출하기 어려우므로(Continuation 인자가 추가된다) Java 쪽에 노출할 때는 콜백이나 CompletableFuture로 감싼 함수를 따로 둔다. 반대로 Java의 콜백 API는 suspendCancellableCoroutine으로 감싸 suspend 함수로 만든다.
+
+#### 경계에서 생기는 일과 대응
+
+| 방향 | 불편한 점 | 대응 |
+| --- | --- | --- |
+| Java가 Kotlin을 부를 때 | 기본 인자를 쓸 수 없다 | `@JvmOverloads` |
+|  | companion 멤버 호출이 길다 | `@JvmStatic`, `const val`, `@JvmField` |
+|  | 최상위 함수의 클래스 이름이 `FooKt`다 | `@file:JvmName("Foo")` |
+|  | suspend 함수를 부르기 어렵다 | Future나 콜백을 돌려주는 함수를 따로 둔다 |
+|  | 함수 타입 인자가 `Function1`으로 보인다 | fun interface로 선언한다 |
+|  | checked exception을 catch할 수 없다 | `@Throws` |
+| Kotlin이 Java를 부를 때 | null 여부를 알 수 없다 | Java에 `@Nullable`, `@NonNull`을 붙인다 |
+|  | 콜백 방식 API다 | suspend 함수나 Flow로 감싼다 |
+
+#### 콜백을 코루틴으로 바꾸는 도구
+
+| Java API의 형태 | Kotlin 래퍼 |
+| --- | --- |
+| 결과를 한 번 주는 콜백(onSuccess, onError) | `suspendCancellableCoroutine { cont -> }` |
+| 여러 번 불리는 리스너 | `callbackFlow { trySend(x); awaitClose { 리스너 해제 } }` |
+| `CompletableFuture`, `ListenableFuture`, Play Services의 `Task` | 각 통합 라이브러리의 `await()` 확장 |
+| RxJava의 Single, Observable | kotlinx-coroutines-rx3의 `await()`, `asFlow()` |
+
+#### 전환 전략
+
+- 새 파일은 Kotlin으로 쓴다.
+- 기존 Java 파일은 고칠 일이 생겼을 때 변환한다. 건드릴 일이 없는 안정된 코드는 그대로 둬도 된다.
+- 순서는 다른 코드에 의존을 적게 주는 것부터다. 테스트, 모델, 유틸, 데이터 계층, ViewModel, 화면 순이 일반적이다.
+- 화면은 Compose로 한꺼번에 바꾸지 않아도 된다. XML 레이아웃 안에 `ComposeView`를 두거나 Compose 안에 `AndroidView`를 두어 화면 단위로 옮긴다.
+
+#### 빌드와 팀 운영
+
+- Kotlin Gradle 플러그인을 추가하고 어노테이션 프로세서를 KSP로 옮긴다.
+- 혼용 기간에는 컴파일 시간이 늘어난다.
+- ktlint나 detekt로 스타일을 맞추고, 리뷰에서 Kotlin 문법으로 쓴 Java 코드(`!!`, 불필요한 var와 nullable)를 걸러 낸다.
+
 ### 주의할 점
 
 같은 클래스를 Java와 Kotlin 양쪽에서 오래 걸쳐 고치면 충돌이 잦다. 변환 중인 파일은 짧게 끝낸다. Kotlin data class를 Java에서 쓰면 copy의 기본 인자와 구조 분해를 쓸 수 없다. Lombok이 만든 getter는 Kotlin 컴파일러가 보지 못할 수 있으므로 Lombok 클래스는 먼저 Kotlin으로 옮긴다.
@@ -273,17 +320,53 @@ fun ellipsize(text: String, max: Int = 20): String =
 
 전환 순서의 예: 단위 테스트 → DTO와 모델(data class) → 유틸(최상위 함수, 확장 함수) → Repository(suspend, Flow) → ViewModel(StateFlow) → 화면(Compose는 화면 단위로 ComposeView에 끼워 넣기).
 
+### 직접 써 보기
+
+~~~kotlin
+suspend fun LegacyApi.fetchUser(id: String): User =
+    ____ { cont ->
+        val call = getUser(id, object : LegacyCallback<User> {
+            override fun onSuccess(user: User) = cont.____(user)
+            override fun onError(e: Exception) = cont.____(e)
+        })
+        cont.____ { call.cancel() }
+    }
+
+class UserRepository(private val api: LegacyApi, private val scope: CoroutineScope) {
+    suspend fun loadUser(id: String): User = api.fetchUser(id)
+
+    fun loadUserAsync(id: String): CompletableFuture<User> =
+        scope.____ { loadUser(id) }
+}
+
+@file:JvmName("Strings")
+
+@JvmOverloads
+fun ellipsize(text: String, max: Int = 20): String =
+    if (text.length <= max) text else text.take(max - 1) + "…"
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `suspendCancellableCoroutine`
+2. `resume`
+3. `resumeWithException`
+4. `invokeOnCancellation`
+5. `future`
+
+</details>
+
 ### 확인 문제
 
 **문제 1.** Java 코드에서 Kotlin의 suspend fun load()를 직접 호출하기 어려운 이유는?
 
-- 컴파일하면 Continuation 매개변수가 추가된 메서드가 되어서
+- Continuation 매개변수가 추가돼서
 - suspend 함수는 항상 private이라서
 - Java는 Kotlin 클래스를 볼 수 없어서
 
 <details><summary>정답과 해설</summary>
 
-**컴파일하면 Continuation 매개변수가 추가된 메서드가 되어서**
+**Continuation 매개변수가 추가돼서**
 
 suspend 함수는 마지막 인자로 Continuation을 받는 메서드로 컴파일된다. Java용으로는 콜백이나 Future를 돌려주는 래퍼를 둔다.
 
@@ -291,13 +374,13 @@ suspend 함수는 마지막 인자로 Continuation을 받는 메서드로 컴파
 
 **문제 2.** 점진적 전환에서 먼저 Kotlin으로 바꾸기 좋은 대상은?
 
-- 다른 코드에 의존을 적게 주는 말단(테스트, 모델, 유틸)
-- 가장 큰 Activity
-- Application 클래스
+- 데이터 모델과 유틸 클래스
+- 코드가 가장 많은 Activity
+- 모든 화면이 쓰는 Base 클래스
 
 <details><summary>정답과 해설</summary>
 
-**다른 코드에 의존을 적게 주는 말단(테스트, 모델, 유틸)**
+**데이터 모델과 유틸 클래스**
 
 말단은 바꿔도 영향 범위가 작고, data class와 확장 함수의 이득을 바로 얻는다.
 
@@ -310,6 +393,37 @@ suspend 함수는 마지막 인자로 Continuation을 받는 메서드로 컴파
 ~~~text
 CameraX · 상태 모델 · 권한 · Persistence · CI
 ~~~
+
+### Java
+
+~~~java
+// Java에서는 상태별 클래스/enum과
+// ViewModel + LiveData 등을 조합하여 설계할 수 있다.
+~~~
+
+### Kotlin
+
+~~~kotlin
+data class Photo(val id: Long, val path: String)
+sealed interface CameraUiState {
+    data object NeedPermission : CameraUiState
+    data object Ready : CameraUiState
+    data class Captured(val photo: Photo) : CameraUiState
+}
+fun message(state: CameraUiState) = when (state) {
+    CameraUiState.NeedPermission -> "권한 필요"
+    CameraUiState.Ready -> "촬영 준비"
+    is CameraUiState.Captured -> state.photo.path
+}
+~~~
+
+### 코드 따라가기
+
+1. 권한 필요/준비/촬영 완료 상태를 정의
+2. 필요한 상태에만 Photo 데이터 포함
+3. when으로 모든 상태 렌더링
+4. Repository에서 저장/동기화 관리
+5. 테스트로 각 상태 전환 검증
 
 ### 개념 정리
 
@@ -355,37 +469,6 @@ CameraX · 상태 모델 · 권한 · Persistence · CI
 - Kotlin이 무엇을 바꿨는지 말한다.
 - 직접 쓰면서 겪은 사례나 함정을 하나 덧붙인다.
 
-### Java
-
-~~~java
-// Java에서는 상태별 클래스/enum과
-// ViewModel + LiveData 등을 조합하여 설계할 수 있다.
-~~~
-
-### Kotlin
-
-~~~kotlin
-data class Photo(val id: Long, val path: String)
-sealed interface CameraUiState {
-    data object NeedPermission : CameraUiState
-    data object Ready : CameraUiState
-    data class Captured(val photo: Photo) : CameraUiState
-}
-fun message(state: CameraUiState) = when (state) {
-    CameraUiState.NeedPermission -> "권한 필요"
-    CameraUiState.Ready -> "촬영 준비"
-    is CameraUiState.Captured -> state.photo.path
-}
-~~~
-
-### 코드 따라가기
-
-1. 권한 필요/준비/촬영 완료 상태를 정의
-2. 필요한 상태에만 Photo 데이터 포함
-3. when으로 모든 상태 렌더링
-4. Repository에서 저장/동기화 관리
-5. 테스트로 각 상태 전환 검증
-
 ### 주의할 점
 
 예제는 완성된 CameraX 앱이 아니라 상태 모델 샘플이다. 실제 카메라에는 권한 처리, use case 바인딩, 파일 처리, lifecycle, 보안과 예외 처리가 필요하다.
@@ -393,6 +476,30 @@ fun message(state: CameraUiState) = when (state) {
 ### Android 실무에서는
 
 포즈 가이드 + 타임캡슐 사진 앱: 먼저 촬영/갤러리/저장, 이후 Room/지도/알림 및 CI를 단계적으로 추가한다.
+
+### 직접 써 보기
+
+~~~kotlin
+data class Photo(val id: Long, val path: String)
+____ CameraUiState {
+    ____ NeedPermission : CameraUiState
+    data object Ready : CameraUiState
+    data class Captured(val photo: Photo) : CameraUiState
+}
+fun message(state: CameraUiState) = when (state) {
+    CameraUiState.NeedPermission -> "권한 필요"
+    CameraUiState.Ready -> "촬영 준비"
+    ____ CameraUiState.Captured -> state.photo.path
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `sealed interface`
+2. `data object`
+3. `is`
+
+</details>
 
 ### 확인 문제
 

@@ -12,49 +12,6 @@
 suspend fun · launch · delay · CoroutineScope
 ~~~
 
-### 개념 정리
-
-suspend 함수는 실행을 일시 중단할 수 있는 함수다. suspend 자체는 새 스레드를 만들거나 자동으로 백그라운드에서 실행하지 않는다. launch는 CoroutineScope 안에서 코루틴을 시작하고 Job을 반환한다. delay는 스레드를 점유하며 기다리는 대신 코루틴을 일시 중단한다. 컴파일러는 suspend 함수를 상태 머신과 Continuation을 이용해 재개할 수 있게 변환한다.
-
-#### 코루틴의 기본 요소
-
-| 요소 | 역할 |
-| --- | --- |
-| `suspend fun` | 중간에 멈췄다 이어질 수 있는 함수. 다른 suspend 함수나 코루틴 안에서만 호출한다 |
-| `CoroutineScope` | 코루틴이 사는 범위. 취소의 단위다 |
-| `launch { }` | 결과가 없는 코루틴 시작. `Job`을 돌려준다 |
-| `async { }` | 결과가 있는 코루틴 시작. `Deferred<T>`를 돌려준다 |
-| `runBlocking { }` | 현재 스레드를 막고 코루틴 실행. main 함수와 테스트용 |
-| `Job` | 코루틴 핸들. `cancel()`, `join()`, `isActive`, `isCompleted`, `isCancelled` |
-| `CoroutineContext` | Job, Dispatcher, 이름, 예외 핸들러의 묶음 |
-
-#### Android에서 쓰는 스코프
-
-| 스코프 | 취소되는 때 | 실행 스레드 |
-| --- | --- | --- |
-| `viewModelScope` | ViewModel이 정리될 때 | Main |
-| `lifecycleScope` | Activity나 Fragment가 파괴될 때 | Main |
-| `viewLifecycleOwner.lifecycleScope` | Fragment의 뷰가 파괴될 때 | Main |
-| `rememberCoroutineScope()` | Composable이 화면 구성에서 빠질 때 | Main |
-| `GlobalScope` | 취소되지 않는다. 쓰지 않는다 | Default |
-
-#### suspend가 뜻하는 것과 뜻하지 않는 것
-
-- 뜻하는 것: 이 함수는 실행 도중 멈췄다가 나중에 이어질 수 있다.
-- 뜻하지 않는 것: 다른 스레드에서 실행된다, 백그라운드에서 돈다. 스레드는 Dispatcher가 정한다.
-- 멈추는 지점은 다른 suspend 함수를 부르는 곳이다(delay, withContext, await, Retrofit과 Room의 suspend 함수). IDE가 줄 번호 옆에 화살표 아이콘으로 표시한다.
-- 컴파일러는 suspend 함수를 마지막 인자로 Continuation을 받는 상태 머신으로 바꾼다. 지역 변수는 멈출 때 Continuation 객체에 저장된다.
-- 관례: suspend 함수는 어느 스레드에서 불러도 안전해야 한다(main-safe). 블로킹 작업은 함수 안에서 `withContext(Dispatchers.IO)`로 옮긴다.
-
-#### 스레드와 비교
-
-| 항목 | 스레드 | 코루틴 |
-| --- | --- | --- |
-| 만드는 비용 | 스택 메모리 약 1MB와 OS 자원 | 작은 객체 하나 |
-| 기다릴 때 | 스레드를 점유한다(block) | 스레드를 반납한다(suspend) |
-| 취소 | interrupt를 직접 관리 | 스코프를 취소하면 안의 코루틴이 함께 취소 |
-| 결과 전달 | 콜백이나 Future | 함수의 반환값 |
-
 ### Java
 
 ~~~java
@@ -104,6 +61,49 @@ launch 직후
 4. fetchName의 delay에서 코루틴이 멈추고 스레드는 다른 일을 할 수 있음
 5. 300ms 뒤 멈춘 지점부터 이어서 실행되어 이름을 출력
 
+### 개념 정리
+
+suspend 함수는 실행을 일시 중단할 수 있는 함수다. suspend 자체는 새 스레드를 만들거나 자동으로 백그라운드에서 실행하지 않는다. launch는 CoroutineScope 안에서 코루틴을 시작하고 Job을 반환한다. delay는 스레드를 점유하며 기다리는 대신 코루틴을 일시 중단한다. 컴파일러는 suspend 함수를 상태 머신과 Continuation을 이용해 재개할 수 있게 변환한다.
+
+#### 코루틴의 기본 요소
+
+| 요소 | 역할 |
+| --- | --- |
+| `suspend fun` | 중간에 멈췄다 이어질 수 있는 함수. 다른 suspend 함수나 코루틴 안에서만 호출한다 |
+| `CoroutineScope` | 코루틴이 사는 범위. 취소의 단위다 |
+| `launch { }` | 결과가 없는 코루틴 시작. `Job`을 돌려준다 |
+| `async { }` | 결과가 있는 코루틴 시작. `Deferred<T>`를 돌려준다 |
+| `runBlocking { }` | 현재 스레드를 막고 코루틴 실행. main 함수와 테스트용 |
+| `Job` | 코루틴 핸들. `cancel()`, `join()`, `isActive`, `isCompleted`, `isCancelled` |
+| `CoroutineContext` | Job, Dispatcher, 이름, 예외 핸들러의 묶음 |
+
+#### Android에서 쓰는 스코프
+
+| 스코프 | 취소되는 때 | 실행 스레드 |
+| --- | --- | --- |
+| `viewModelScope` | ViewModel이 정리될 때 | Main |
+| `lifecycleScope` | Activity나 Fragment가 파괴될 때 | Main |
+| `viewLifecycleOwner.lifecycleScope` | Fragment의 뷰가 파괴될 때 | Main |
+| `rememberCoroutineScope()` | Composable이 화면 구성에서 빠질 때 | Main |
+| `GlobalScope` | 취소되지 않는다. 쓰지 않는다 | Default |
+
+#### suspend가 뜻하는 것과 뜻하지 않는 것
+
+- 뜻하는 것: 이 함수는 실행 도중 멈췄다가 나중에 이어질 수 있다.
+- 뜻하지 않는 것: 다른 스레드에서 실행된다, 백그라운드에서 돈다. 스레드는 Dispatcher가 정한다.
+- 멈추는 지점은 다른 suspend 함수를 부르는 곳이다(delay, withContext, await, Retrofit과 Room의 suspend 함수). IDE가 줄 번호 옆에 화살표 아이콘으로 표시한다.
+- 컴파일러는 suspend 함수를 마지막 인자로 Continuation을 받는 상태 머신으로 바꾼다. 지역 변수는 멈출 때 Continuation 객체에 저장된다.
+- 관례: suspend 함수는 어느 스레드에서 불러도 안전해야 한다(main-safe). 블로킹 작업은 함수 안에서 `withContext(Dispatchers.IO)`로 옮긴다.
+
+#### 스레드와 비교
+
+| 항목 | 스레드 | 코루틴 |
+| --- | --- | --- |
+| 만드는 비용 | 스택 메모리 약 1MB와 OS 자원 | 작은 객체 하나 |
+| 기다릴 때 | 스레드를 점유한다(block) | 스레드를 반납한다(suspend) |
+| 취소 | interrupt를 직접 관리 | 스코프를 취소하면 안의 코루틴이 함께 취소 |
+| 결과 전달 | 콜백이나 Future | 함수의 반환값 |
+
 ### 주의할 점
 
 suspend 함수 안에서 Thread.sleep이나 블로킹 I/O를 호출하면 스레드가 그대로 막힌다. suspend라는 표시만으로 안전해지지 않는다. runBlocking은 스레드를 막으므로 실습, 테스트, main 함수에서만 쓴다.
@@ -111,6 +111,37 @@ suspend 함수 안에서 Thread.sleep이나 블로킹 I/O를 호출하면 스레
 ### Android 실무에서는
 
 viewModelScope.launch에서 Repository의 suspend 데이터 요청을 실행한다.
+
+### 직접 써 보기
+
+~~~kotlin
+import kotlinx.coroutines.*
+
+____ fetchName(): String {
+    ____(300)
+    return "Kim"
+}
+
+fun main() = ____ {
+    val job = ____ {
+        val name = fetchName()
+        println("이름: $name")
+    }
+    println("launch 직후")
+    job.____()
+    println("끝")
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `suspend fun`
+2. `delay`
+3. `runBlocking`
+4. `launch`
+5. `join`
+
+</details>
 
 ### 확인 문제
 
@@ -156,6 +187,29 @@ delay 동안 그 스레드는 다른 코루틴을 실행할 수 있다. Thread.s
 
 </details>
 
+**문제 4.** 출력은?
+
+~~~kotlin
+fun main() = runBlocking {
+    launch { print("B ") }
+    print("A ")
+    delay(10)
+    print("C ")
+}
+~~~
+
+- A B C
+- B A C
+- A C B
+
+<details><summary>정답과 해설</summary>
+
+**A B C**
+
+launch는 예약만 하고 돌아온다. delay에서 스레드가 비면 그때 B가 실행된다.
+
+</details>
+
 ## 2. Dispatcher, withContext, async/await
 
 **한 줄 요약:** 스레드 전환은 withContext, 여러 작업의 동시 실행은 async와 await다. 순차 호출 두 번은 시간이 더해지고 async 두 개는 긴 쪽만큼만 걸린다.
@@ -163,58 +217,6 @@ delay 동안 그 스레드는 다른 코루틴을 실행할 수 있다. Thread.s
 ~~~text
 Dispatchers.Main · IO · Default · withContext · async · await
 ~~~
-
-### 개념 정리
-
-Dispatcher는 코루틴을 어느 스레드(풀)에서 실행할지 정한다. Main은 UI, IO는 블로킹 I/O, Default는 CPU 연산용이다. withContext는 지정한 컨텍스트에서 블록을 실행하고 결과와 함께 원래 컨텍스트로 돌아온다. async는 결과를 나중에 받을 수 있는 Deferred<T>를 돌려주고 await로 값을 꺼낸다. 독립적인 작업 여러 개를 동시에 돌릴 때 쓴다. async는 coroutineScope { } 안에서 시작해야 하나가 실패했을 때 나머지가 함께 취소되고 예외가 호출자에게 한 번만 전달된다.
-
-#### Dispatcher 종류
-
-| Dispatcher | 스레드 | 용도 |
-| --- | --- | --- |
-| `Dispatchers.Main` | UI 스레드 하나 | 화면 갱신, 가벼운 작업 |
-| `Dispatchers.Main.immediate` | UI 스레드 | 이미 Main이면 다시 예약하지 않고 바로 실행 |
-| `Dispatchers.IO` | 기본 최대 64개 스레드 | 블로킹 I/O(파일, JDBC, 블로킹 네트워크 호출) |
-| `Dispatchers.Default` | CPU 코어 수만큼 | 계산(정렬, 파싱, 이미지 처리) |
-| `Dispatchers.Unconfined` | 호출한 스레드에서 시작 | 일반 코드에서는 쓰지 않는다 |
-
-- Retrofit, Room, DataStore의 suspend 함수는 내부에서 스레드를 옮긴다. `withContext(Dispatchers.IO)`로 다시 감쌀 필요가 없다.
-- Dispatcher는 생성자로 주입받으면 테스트에서 바꿀 수 있다.
-
-#### launch와 async
-
-| 항목 | `launch` | `async` |
-| --- | --- | --- |
-| 반환 | `Job` | `Deferred<T>` |
-| 결과 | 없다 | `await()`로 받는다 |
-| 예외 | 바로 부모에게 전파 | await에서 던져지고, 자식이면 부모도 취소시킨다 |
-| 쓰는 경우 | 실행만 하면 될 때 | 여러 작업을 동시에 돌려 결과를 합칠 때 |
-
-- `async { f() }.await()`를 바로 붙여 쓰면 순차 실행과 같다. 스레드만 바꾸려는 것이면 `withContext`를 쓴다.
-- 여러 개를 한 번에: `ids.map { async { load(it) } }.awaitAll()`
-
-#### withContext
-
-- 새 코루틴을 만들지 않는다. 블록을 지정한 컨텍스트에서 실행하고 결과와 함께 돌아온다.
-- 블록 안에서 예외가 나면 그대로 호출한 곳으로 던져진다. try-catch로 평범하게 잡는다.
-- 전형적인 위치는 Repository나 DataSource 안이다. 호출하는 ViewModel은 스레드를 신경 쓰지 않는다.
-
-#### 순차와 동시
-
-~~~kotlin
-// 순차: 걸리는 시간이 더해진다
-val user = loadUser()
-val posts = loadPosts()
-
-// 동시: 오래 걸리는 쪽만큼 걸린다
-coroutineScope {
-    val user = async { loadUser() }
-    val posts = async { loadPosts() }
-    show(user.await(), posts.await())
-}
-~~~
-
-- 뒤 호출이 앞 호출의 결과를 필요로 하면 순차로, 서로 무관하면 동시로 한다.
 
 ### Java
 
@@ -275,6 +277,58 @@ true
 3. await에서 결과가 준비될 때까지 멈춤
 4. withContext는 Default 스레드 풀에서 블록을 실행하고 원래 컨텍스트로 돌아옴
 
+### 개념 정리
+
+Dispatcher는 코루틴을 어느 스레드(풀)에서 실행할지 정한다. Main은 UI, IO는 블로킹 I/O, Default는 CPU 연산용이다. withContext는 지정한 컨텍스트에서 블록을 실행하고 결과와 함께 원래 컨텍스트로 돌아온다. async는 결과를 나중에 받을 수 있는 Deferred<T>를 돌려주고 await로 값을 꺼낸다. 독립적인 작업 여러 개를 동시에 돌릴 때 쓴다. async는 coroutineScope { } 안에서 시작해야 하나가 실패했을 때 나머지가 함께 취소되고 예외가 호출자에게 한 번만 전달된다.
+
+#### Dispatcher 종류
+
+| Dispatcher | 스레드 | 용도 |
+| --- | --- | --- |
+| `Dispatchers.Main` | UI 스레드 하나 | 화면 갱신, 가벼운 작업 |
+| `Dispatchers.Main.immediate` | UI 스레드 | 이미 Main이면 다시 예약하지 않고 바로 실행 |
+| `Dispatchers.IO` | 기본 최대 64개 스레드 | 블로킹 I/O(파일, JDBC, 블로킹 네트워크 호출) |
+| `Dispatchers.Default` | CPU 코어 수만큼 | 계산(정렬, 파싱, 이미지 처리) |
+| `Dispatchers.Unconfined` | 호출한 스레드에서 시작 | 일반 코드에서는 쓰지 않는다 |
+
+- Retrofit, Room, DataStore의 suspend 함수는 내부에서 스레드를 옮긴다. `withContext(Dispatchers.IO)`로 다시 감쌀 필요가 없다.
+- Dispatcher는 생성자로 주입받으면 테스트에서 바꿀 수 있다.
+
+#### launch와 async
+
+| 항목 | `launch` | `async` |
+| --- | --- | --- |
+| 반환 | `Job` | `Deferred<T>` |
+| 결과 | 없다 | `await()`로 받는다 |
+| 예외 | 바로 부모에게 전파 | await에서 던져지고, 자식이면 부모도 취소시킨다 |
+| 쓰는 경우 | 실행만 하면 될 때 | 여러 작업을 동시에 돌려 결과를 합칠 때 |
+
+- `async { f() }.await()`를 바로 붙여 쓰면 순차 실행과 같다. 스레드만 바꾸려는 것이면 `withContext`를 쓴다.
+- 여러 개를 한 번에: `ids.map { async { load(it) } }.awaitAll()`
+
+#### withContext
+
+- 새 코루틴을 만들지 않는다. 블록을 지정한 컨텍스트에서 실행하고 결과와 함께 돌아온다.
+- 블록 안에서 예외가 나면 그대로 호출한 곳으로 던져진다. try-catch로 평범하게 잡는다.
+- 전형적인 위치는 Repository나 DataSource 안이다. 호출하는 ViewModel은 스레드를 신경 쓰지 않는다.
+
+#### 순차와 동시
+
+~~~kotlin
+// 순차: 걸리는 시간이 더해진다
+val user = loadUser()
+val posts = loadPosts()
+
+// 동시: 오래 걸리는 쪽만큼 걸린다
+coroutineScope {
+    val user = async { loadUser() }
+    val posts = async { loadPosts() }
+    show(user.await(), posts.await())
+}
+~~~
+
+- 뒤 호출이 앞 호출의 결과를 필요로 하면 순차로, 서로 무관하면 동시로 한다.
+
 ### 주의할 점
 
 이미 메인 안전하게 구현된 Retrofit suspend 호출을 무조건 IO로 감싸야 하는 것은 아니다. CPU 작업의 dispatcher를 고려한다.
@@ -283,13 +337,53 @@ true
 
 독립인 사용자 정보와 게시글 요청을 동시에 수행하고 결과를 합친다.
 
+### 직접 써 보기
+
+~~~kotlin
+import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
+
+suspend fun loadUser(): String { delay(300); return "user" }
+suspend fun loadPosts(): List<String> { delay(300); return listOf("p1", "p2") }
+
+suspend fun heavyWork(): Int = ____(Dispatchers.____) {
+    (1..1_000).sum()
+}
+
+fun main() = runBlocking {
+    val sequential = measureTimeMillis {
+        loadUser()
+        loadPosts()
+    }
+    val concurrent = measureTimeMillis {
+        coroutineScope {
+            val user = ____ { loadUser() }
+            val posts = async { loadPosts() }
+            println("${user.____()} ${posts.await()}")
+        }
+    }
+    println(sequential >= 600)
+    println(concurrent < 600)
+    println(heavyWork())
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `withContext`
+2. `Default`
+3. `async`
+4. `await`
+
+</details>
+
 ### 확인 문제
 
 **문제 1.** async의 반환 타입은?
 
-- Job만
+- Job
 - Deferred<T>
-- 항상 T
+- Result<T>
 
 <details><summary>정답과 해설</summary>
 
@@ -334,51 +428,6 @@ IO는 블로킹 호출이 스레드를 오래 잡고 있어도 되도록 스레�
 ~~~text
 coroutineScope { } · supervisorScope { } · 부모-자식 Job · job.cancel() · viewModelScope
 ~~~
-
-### 개념 정리
-
-구조적 동시성은 코루틴을 부모-자식 관계로 묶는 원칙이다. 부모가 취소되면 자식이 모두 취소되고, 부모는 자식이 전부 끝날 때까지 완료되지 않는다. coroutineScope는 자식 하나가 실패하면 나머지 자식을 취소하고 예외를 호출자에게 던진다(전부 성공해야 의미 있는 작업에 쓴다). supervisorScope는 자식의 실패를 다른 자식에게 전파하지 않는다(서로 독립적인 작업에 쓴다). Java에서 Future 취소, Executor 종료, 콜백 해제를 각각 챙기던 일을 스코프 하나로 묶는 것이다.
-
-#### 세 가지 규칙
-
-- 모든 코루틴은 스코프 안에서 시작하고 부모를 가진다.
-- 부모는 자식이 모두 끝나야 끝난다.
-- 취소는 부모에서 자식으로, 실패는 자식에서 부모로 전파된다.
-
-#### 스코프를 만드는 함수 비교
-
-| 함수 | 새 코루틴을 만드나 | 자식 하나가 실패하면 | 쓰는 곳 |
-| --- | --- | --- | --- |
-| `coroutineScope { }` | 아니다 | 나머지 자식을 취소하고 예외를 던진다 | suspend 함수 안에서 동시 작업 |
-| `supervisorScope { }` | 아니다 | 다른 자식에 영향이 없다 | 서로 독립적인 작업 묶음 |
-| `withContext(ctx) { }` | 아니다 | coroutineScope와 같다 | 실행 스레드 변경 |
-| `withTimeout(ms) { }` | 아니다 | coroutineScope와 같다 | 시간 제한 |
-| `launch { }` | 만든다 | 부모에게 전파 | 결과가 필요 없는 작업 |
-| `async { }` | 만든다 | 부모에게 전파하고 await에서도 던진다 | 결과가 필요한 작업 |
-
-#### Job과 SupervisorJob
-
-| 항목 | `Job` | `SupervisorJob` |
-| --- | --- | --- |
-| 자식이 실패하면 | 부모와 다른 자식이 모두 취소된다 | 실패한 자식만 끝난다 |
-| 쓰이는 곳 | `coroutineScope`, 일반 `launch` | `viewModelScope`, `lifecycleScope`, `supervisorScope` |
-
-- 흔한 실수: `launch(SupervisorJob()) { }`. 새 Job이 부모가 되어 원래 스코프와의 연결이 끊긴다. 스코프를 취소해도 이 코루틴은 취소되지 않는다. `supervisorScope { }`를 쓴다.
-
-#### Job의 상태
-
-| 상태 | isActive | isCompleted | isCancelled |
-| --- | --- | --- | --- |
-| 실행 중 | true | false | false |
-| 자식을 기다리는 중 | true | false | false |
-| 취소되는 중 | false | false | true |
-| 정상 완료 | false | true | false |
-| 취소로 끝남 | false | true | true |
-
-#### 스코프 밖으로 내보내면 안 되는 이유
-
-- `GlobalScope.launch`나 직접 만든 `CoroutineScope()`에서 시작한 작업은 화면이 닫혀도 계속 돈다. 파괴된 뷰를 건드리거나 자원을 낭비한다.
-- 화면보다 오래 살아야 하는 작업(저장 완료 보장)은 앱 수준 스코프를 주입받거나 WorkManager에 맡긴다.
 
 ### Java
 
@@ -437,6 +486,51 @@ AB
 3. async의 예외는 await에서 다시 던져져 try-catch로 처리
 4. parent.cancel()이 자식 launch까지 취소해 "자식 완료"는 출력되지 않음
 
+### 개념 정리
+
+구조적 동시성은 코루틴을 부모-자식 관계로 묶는 원칙이다. 부모가 취소되면 자식이 모두 취소되고, 부모는 자식이 전부 끝날 때까지 완료되지 않는다. coroutineScope는 자식 하나가 실패하면 나머지 자식을 취소하고 예외를 호출자에게 던진다(전부 성공해야 의미 있는 작업에 쓴다). supervisorScope는 자식의 실패를 다른 자식에게 전파하지 않는다(서로 독립적인 작업에 쓴다). Java에서 Future 취소, Executor 종료, 콜백 해제를 각각 챙기던 일을 스코프 하나로 묶는 것이다.
+
+#### 세 가지 규칙
+
+- 모든 코루틴은 스코프 안에서 시작하고 부모를 가진다.
+- 부모는 자식이 모두 끝나야 끝난다.
+- 취소는 부모에서 자식으로, 실패는 자식에서 부모로 전파된다.
+
+#### 스코프를 만드는 함수 비교
+
+| 함수 | 새 코루틴을 만드나 | 자식 하나가 실패하면 | 쓰는 곳 |
+| --- | --- | --- | --- |
+| `coroutineScope { }` | 아니다 | 나머지 자식을 취소하고 예외를 던진다 | suspend 함수 안에서 동시 작업 |
+| `supervisorScope { }` | 아니다 | 다른 자식에 영향이 없다 | 서로 독립적인 작업 묶음 |
+| `withContext(ctx) { }` | 아니다 | coroutineScope와 같다 | 실행 스레드 변경 |
+| `withTimeout(ms) { }` | 아니다 | coroutineScope와 같다 | 시간 제한 |
+| `launch { }` | 만든다 | 부모에게 전파 | 결과가 필요 없는 작업 |
+| `async { }` | 만든다 | 부모에게 전파하고 await에서도 던진다 | 결과가 필요한 작업 |
+
+#### Job과 SupervisorJob
+
+| 항목 | `Job` | `SupervisorJob` |
+| --- | --- | --- |
+| 자식이 실패하면 | 부모와 다른 자식이 모두 취소된다 | 실패한 자식만 끝난다 |
+| 쓰이는 곳 | `coroutineScope`, 일반 `launch` | `viewModelScope`, `lifecycleScope`, `supervisorScope` |
+
+- 흔한 실수: `launch(SupervisorJob()) { }`. 새 Job이 부모가 되어 원래 스코프와의 연결이 끊긴다. 스코프를 취소해도 이 코루틴은 취소되지 않는다. `supervisorScope { }`를 쓴다.
+
+#### Job의 상태
+
+| 상태 | isActive | isCompleted | isCancelled |
+| --- | --- | --- | --- |
+| 실행 중 | true | false | false |
+| 자식을 기다리는 중 | true | false | false |
+| 취소되는 중 | false | false | true |
+| 정상 완료 | false | true | false |
+| 취소로 끝남 | false | true | true |
+
+#### 스코프 밖으로 내보내면 안 되는 이유
+
+- `GlobalScope.launch`나 직접 만든 `CoroutineScope()`에서 시작한 작업은 화면이 닫혀도 계속 돈다. 파괴된 뷰를 건드리거나 자원을 낭비한다.
+- 화면보다 오래 살아야 하는 작업(저장 완료 보장)은 앱 수준 스코프를 주입받거나 WorkManager에 맡긴다.
+
 ### 주의할 점
 
 GlobalScope.launch나 직접 만든 CoroutineScope(Job())에서 시작한 작업은 아무도 취소해 주지 않는다. 화면에 묶인 작업은 viewModelScope나 lifecycleScope에서 시작한다. suspend 함수 안에서 새 스코프를 만들지 말고 coroutineScope { } 로 호출자의 스코프에 연결한다.
@@ -444,6 +538,46 @@ GlobalScope.launch나 직접 만든 CoroutineScope(Job())에서 시작한 작업
 ### Android 실무에서는
 
 viewModelScope는 ViewModel이 정리될 때 취소된다. 화면을 나가면 진행 중이던 네트워크 요청이 자동으로 취소된다.
+
+### 직접 써 보기
+
+~~~kotlin
+import kotlinx.coroutines.*
+
+suspend fun loadAll(): String = ____ {
+    val a = async { delay(100); "A" }
+    val b = async { delay(200); "B" }
+    a.await() + b.await()
+}
+
+suspend fun loadWidgets() = ____ {
+    val weather = async { delay(100); "날씨" }
+    val broken = async<String> { throw IllegalStateException("뉴스 실패") }
+    val news = try { broken.await() } catch (e: IllegalStateException) { "뉴스 없음" }
+    println("${weather.await()}, $news")
+}
+
+fun main() = runBlocking {
+    println(loadAll())
+    loadWidgets()
+
+    val parent = launch {
+        launch { delay(1000); println("자식 완료") }
+    }
+    delay(100)
+    parent.____()
+    parent.join()
+    println("부모 취소됨: ${parent.isCancelled}")
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `coroutineScope`
+2. `supervisorScope`
+3. `cancel`
+
+</details>
 
 ### 확인 문제
 
@@ -486,6 +620,30 @@ coroutineScope는 자식 전체를 하나의 작업으로 본다. 독립적으�
 **supervisorScope**
 
 supervisorScope는 자식의 실패를 형제에게 전파하지 않는다. 각 자식의 예외는 직접 처리해야 한다.
+
+</details>
+
+**문제 4.** 출력은?
+
+~~~kotlin
+fun main() {
+    runBlocking {
+        launch { delay(100); print("1 ") }
+        print("2 ")
+    }
+    print("3 ")
+}
+~~~
+
+- 2 1 3
+- 2 3 1
+- 1 2 3
+
+<details><summary>정답과 해설</summary>
+
+**2 1 3**
+
+runBlocking은 자식 launch가 끝날 때까지 끝나지 않는다. 그래서 3이 마지막이다.
 
 </details>
 

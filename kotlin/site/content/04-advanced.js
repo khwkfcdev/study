@@ -111,6 +111,28 @@ null`,
           ],
           pitfall: "런타임에 value is List<String>으로 검사할 수 없다. List<*>와 요소 검사 또는 reified의 한계를 이해해야 한다.",
           practice: "ApiResponse<T>나 Repository<T> 같이 모델 타입을 재사용한다.",
+          fill: `class Box«<T>»(val value: T)
+
+fun <T> firstOrDefault(items: List<T>, default: T): T =
+    items.firstOrNull() ?: default
+
+fun «<T : Any>» notNull(value: T?): T = value ?: error("값 없음")
+
+fun «<T : Comparable<T>>» bigger(a: T, b: T): T = if (a > b) a else b
+
+fun <T> describe(item: T): String «where» T : CharSequence, T : Comparable<T> =
+    "\${item.length}글자"
+
+fun main() {
+    val box = Box("hello")
+    println(box.value.length)
+    println(firstOrDefault(emptyList(), 0))
+    println(notNull(3))
+    println(bigger("apple", "banana"))
+    println(describe("kotlin"))
+    val nullable = Box<String?>(null)
+    println(nullable.value)
+}`,
           quiz: [
             {
               q: "fun <T : Any>에서 null을 T 값으로 전달할 수 있는가?",
@@ -231,6 +253,28 @@ a`,
           ],
           pitfall: "MutableList<String>을 MutableList<Any>에 바로 대입할 수 없다. Any 값을 넣으면 String 타입 안전성이 깨진다.",
           practice: "UI 이벤트 소비자와 데이터 생산자 인터페이스의 타입 안전성을 설계한다.",
+          fill: `interface Source<«out» T> { fun get(): T }
+interface Sink<«in» T> { fun put(value: T) }
+
+fun readAny(source: Source<Any>) = println(source.get())
+fun fillString(sink: Sink<String>) = sink.put("hello")
+
+fun main() {
+    val strings = object : Source<String> { override fun get() = "text" }
+    readAny(strings)
+
+    val anySink = object : Sink<Any> {
+        override fun put(value: Any) = println("받음: $value")
+    }
+    fillString(anySink)
+
+    val names: List<String> = listOf("a")
+    val objects: List<Any> = names
+    println(objects)
+
+    val unknown: List<«*»> = names
+    println(unknown.first())
+}`,
           quiz: [
             {
               q: "out T는 주로 T를 생산하는가, 소비하는가?",
@@ -245,7 +289,7 @@ a`,
             {
               q: "Kotlin의 List<String>을 List<Any> 타입 변수에 대입할 수 있는 이유는?",
               options: [
-                "List가 interface List<out E>로 선언돼 있어서",
+                "List의 선언에 out이 붙어 있어서",
                 "런타임에 타입 인자가 지워져서",
                 "컴파일러가 자동으로 형변환해서"
               ],
@@ -343,6 +387,20 @@ true`,
           ],
           pitfall: "reified가 알려 주는 것은 T 자체뿐이다. T가 List<String>이어도 안쪽 String은 지워져 있다. reified 함수는 Java에서 호출할 수 없고, 본문이 길면 호출 지점마다 복사되어 코드가 커진다.",
           practice: "inline fun <reified T : Activity> Context.start() = startActivity(Intent(this, T::class.java)) 처럼 Class 인자를 없애는 헬퍼에 쓴다. viewModel<T>(), filterIsInstance<T>()가 같은 문법이다.",
+          fill: `«inline» fun <«reified» T> isType(value: Any?): Boolean = value is T
+
+inline fun <reified T> typeName(): String = T::class.simpleName ?: "?"
+
+fun main() {
+    println(isType<String>("hello"))
+    println(isType<Int>("hello"))
+    println(typeName<Long>())
+    val mixed: List<Any> = listOf(1, "two", 3.0, "four")
+    println(mixed.«filterIsInstance»<String>())
+
+    val strings: Any = listOf("a")
+    println(strings is List<«*»>)
+}`,
           quiz: [
             {
               q: "fun <T> check(v: Any) = v is T 가 컴파일되지 않는 이유는?",
@@ -484,11 +542,37 @@ fun main() {
           ],
           pitfall: "inline은 람다를 받는 작은 함수에만 의미가 있다. 큰 함수를 inline하면 호출 지점마다 복사되어 바이트코드가 커진다. non-local return으로 빠져나가면 람다 호출 뒤의 정리 코드가 실행되지 않으므로, 반드시 실행돼야 하는 코드는 try-finally에 둔다.",
           practice: "직접 inline을 쓸 일은 측정, 로깅, 트랜잭션 래퍼나 reified 헬퍼 정도다. 표준 컬렉션 함수가 inline이라 for 문과 비용이 비슷하다는 점을 아는 것이 더 중요하다.",
+          fill: `«inline» fun logged(label: String, block: () -> Unit) {
+    println("$label 시작")
+    block()
+    println("$label 끝")
+}
+
+inline fun later(«crossinline» task: () -> Unit): Runnable =
+    Runnable { task() }
+
+inline fun keep(«noinline» callback: () -> Unit): () -> Unit =
+    callback
+
+fun find(items: List<Int>): String {
+    logged("검색") {
+        for (n in items) if (n > 2) «return» "찾음: $n"
+    }
+    return "없음"
+}
+
+fun main() {
+    println(find(listOf(1, 2, 3)))
+    logged("작업") { println("실행") }
+    later { println("나중에 실행") }.run()
+    val saved = keep { println("보관된 람다") }
+    saved()
+}`,
           quiz: [
             {
               q: "inline 함수에 넘긴 람다 안에서 라벨 없는 return을 쓰면?",
               options: [
-                "람다를 호출한 바깥 함수가 종료된다",
+                "바깥 함수가 종료된다",
                 "람다만 종료된다",
                 "항상 컴파일 오류가 난다"
               ],
@@ -621,6 +705,35 @@ Kim -> Lee`,
           ],
           pitfall: "lazy 기본 모드는 JVM에서 동기화되지만 내부 값의 스레드 안전까지 보장하지 않는다. observable은 상태 스트림과 다르다.",
           practice: "ViewModel의 지연 생성과 간단한 인터페이스 구현 위임에 활용한다.",
+          fill: `import kotlin.properties.Delegates
+
+interface Logger { fun log(s: String) }
+class ConsoleLogger : Logger {
+    override fun log(s: String) = println("LOG: $s")
+}
+
+class Service(logger: Logger) : «Logger by logger» {
+    fun work() = log("작업 완료")
+}
+
+class Profile {
+    val config: String by «lazy» {
+        println("config 계산")
+        "설정값"
+    }
+    var name: String by Delegates.«observable»("없음") { _, old, new ->
+        println("$old -> $new")
+    }
+}
+
+fun main() {
+    Service(ConsoleLogger()).work()
+    val profile = Profile()
+    println(profile.config)
+    println(profile.config)
+    profile.name = "Kim"
+    profile.name = "Lee"
+}`,
           quiz: [
             {
               q: "by lazy는 매 접근마다 값을 다시 계산하는가?",
@@ -635,12 +748,28 @@ Kim -> Lee`,
             {
               q: "class Service(logger: Logger) : Logger by logger 는 Java의 무엇을 대체하는가?",
               options: [
-                "모든 메서드를 필드 객체에 그대로 전달하는 래퍼 코드",
-                "클래스 상속",
-                "리플렉션 프록시"
+                "메서드를 필드에 전달하는 래퍼",
+                "구현체를 그대로 상속하는 클래스",
+                "리플렉션으로 만든 프록시 객체"
               ],
               answer: 0,
               explain: "컴파일러가 인터페이스의 각 메서드를 logger에 전달하는 코드를 만들어 준다. 필요한 메서드만 override하면 데코레이터가 된다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "시작 계산 2",
+                "계산 시작 2",
+                "시작 계산 계산 2"
+              ],
+              answer: 0,
+              explain: "처음 읽을 때 한 번만 계산하고 두 번째부터는 저장된 값을 쓴다.",
+              code: `val x by lazy {
+    print("계산 ")
+    1
+}
+print("시작 ")
+println(x + x)`
             }
           ]
         },
@@ -755,6 +884,33 @@ localhost:8080`,
           ],
           pitfall: "by map은 키가 없으면 NoSuchElementException, 타입이 다르면 ClassCastException이 접근하는 순간에 난다. 위임 객체는 프로퍼티마다 하나씩 만들어지므로 프로퍼티가 아주 많은 클래스에서는 메모리 비용을 따져 본다.",
           practice: "private val viewModel: MainViewModel by viewModels(), private val args: DetailFragmentArgs by navArgs(), var count by remember { mutableStateOf(0) } 를 읽을 때 오른쪽 객체의 getValue와 setValue가 호출된다고 이해하면 된다.",
+          fill: `import kotlin.reflect.KProperty
+
+class Trimmed(private var value: String = "") {
+    «operator fun getValue»(thisRef: Any?, property: KProperty<*>): String = value
+    «operator fun setValue»(thisRef: Any?, property: KProperty<*>, newValue: String) {
+        println("\${property.name} 변경")
+        value = newValue.trim()
+    }
+}
+
+class Form {
+    var email: String «by» Trimmed()
+    var nickname: String by Trimmed("guest")
+}
+
+class Config(map: Map<String, Any?>) {
+    val host: String «by map»
+    val port: Int by map
+}
+
+fun main() {
+    val form = Form()
+    form.email = "  a@b.c  "
+    println("[\${form.email}] \${form.nickname}")
+    val config = Config(mapOf("host" to "localhost", "port" to 8080))
+    println("\${config.host}:\${config.port}")
+}`,
           quiz: [
             {
               q: "val x by d 에서 x를 읽을 때 실제로 호출되는 것은?",
@@ -896,6 +1052,24 @@ parse(abc) 종료
           ],
           pitfall: "finally에서 return 또는 새 예외를 발생시키면 기존 결과나 예외를 가릴 수 있다. 무조건 Exception 전체를 삼키지 않는다.",
           practice: "API 파싱이나 파일 읽기 실패 시 명확한 오류 상태로 변환한다.",
+          fill: `import java.io.IOException
+
+fun parse(text: String): Int = «try» {
+    text.toInt()
+} «catch (e: NumberFormatException)» {
+    -1
+} «finally» {
+    println("parse($text) 종료")
+}
+
+fun download(): String = throw IOException("네트워크 오류")
+
+fun main() {
+    println(parse("42"))
+    println(parse("abc"))
+    val text = try { download() } catch (e: IOException) { "실패: \${e.message}" }
+    println(text)
+}`,
           quiz: [
             {
               q: "try-catch 표현식에서 일반 finally의 마지막 값은 결과값인가?",
@@ -910,12 +1084,31 @@ parse(abc) 종료
             {
               q: "IOException을 던질 수 있는 함수를 try-catch 없이 호출하면?",
               options: [
-                "컴파일된다. Kotlin에는 checked exception이 없다",
-                "컴파일 오류가 난다",
+                "그대로 컴파일된다",
+                "throws를 선언해야 컴파일된다",
                 "컴파일러가 자동으로 catch를 추가한다"
               ],
               answer: 0,
               explain: "예외 처리는 선택이다. 그래서 어디서 잡을지를 직접 설계해야 한다."
+            },
+            {
+              q: "출력 순서는?",
+              options: [
+                "끝, 1",
+                "1, 끝",
+                "1"
+              ],
+              answer: 0,
+              explain: "return의 값이 정해진 뒤 finally가 실행되고, 그다음에 호출한 곳으로 돌아간다.",
+              code: `fun f(): Int {
+    try {
+        return 1
+    } finally {
+        println("끝")
+    }
+}
+
+fun main() { println(f()) }`
             }
           ]
         },
@@ -1038,6 +1231,32 @@ OK 443`,
           ],
           pitfall: "runCatching은 Throwable 전부를 잡는다. 코루틴 안에서 쓰면 CancellationException까지 삼켜 취소가 전파되지 않는다. suspend 코드에서는 try-catch로 필요한 예외만 잡거나, 잡은 뒤 CancellationException은 다시 던진다.",
           practice: "contentResolver.openInputStream(uri)?.use { it.readBytes() } 나 cursor.use { ... } 처럼 스트림과 Cursor는 항상 use로 감싼다. Repository가 Result<T>를 반환하고 ViewModel이 fold로 UiState를 만드는 구조가 흔하다.",
+          fill: `class Connection(private val name: String) : AutoCloseable {
+    fun query() = "$name 결과"
+    override fun close() = println("$name 닫힘")
+}
+
+fun parsePort(text: String): Result<Int> = «runCatching» {
+    val port = text.toInt()
+    require(port in 1..65535) { "범위 밖: $port" }
+    port
+}
+
+fun main() {
+    val data = Connection("db").«use» { it.query() }
+    println(data)
+
+    println(parsePort("8080").getOrNull())
+    println(parsePort("abc").«getOrDefault»(80))
+    parsePort("99999")
+        .onSuccess { println("포트 $it") }
+        .onFailure { println("실패: \${it.message}") }
+    val message = parsePort("443").«fold»(
+        onSuccess = { "OK $it" },
+        onFailure = { "ERR" }
+    )
+    println(message)
+}`,
           quiz: [
             {
               q: "Java의 try-with-resources에 해당하는 Kotlin 코드는?",
@@ -1062,9 +1281,9 @@ OK 443`,
             {
               q: "코루틴 안에서 runCatching을 조심해야 하는 이유는?",
               options: [
-                "CancellationException까지 잡아 취소가 전파되지 않을 수 있어서",
+                "취소 신호까지 잡아 버려서",
                 "suspend 함수를 호출할 수 없어서",
-                "항상 메인 스레드를 막아서"
+                "실행하는 동안 메인 스레드를 막아서"
               ],
               answer: 0,
               explain: "취소는 예외로 전달된다. 모든 Throwable을 잡으면 코루틴이 취소된 줄 모르고 계속 실행된다."
@@ -1196,6 +1415,32 @@ true
           ],
           pitfall: "의미가 분명하지 않은 연산자 오버로딩은 코드를 읽기 어렵게 만든다. 금액, 벡터, 기간처럼 수학적 의미가 있는 타입에만 쓴다. data class가 아닌 일반 클래스는 equals를 재정의하지 않으면 ==도 참조 비교가 된다.",
           practice: "Java의 BigDecimal과 Duration, Compose의 Dp와 Offset은 Kotlin에서 +, -, *, 비교 연산자로 쓸 수 있다. map[key], key in map, list[0] 도 같은 규약이다.",
+          fill: `data class Money(val amount: Int) : Comparable<Money> {
+    «operator fun plus»(other: Money) = Money(amount + other.amount)
+    operator fun times(n: Int) = Money(amount * n)
+    override fun «compareTo»(other: Money) = amount.compareTo(other.amount)
+}
+
+class Grid(private val cells: List<List<Int>>) {
+    operator fun get(row: Int, col: Int) = cells[row][col]
+    «operator fun contains»(value: Int) = cells.any { value in it }
+}
+
+fun main() {
+    val a = Money(1000)
+    val b = Money(500)
+    println(a + b * 2)
+    println(a > b)
+    println(a == Money(1000))
+    println(a «===» Money(1000))
+    val grid = Grid(listOf(listOf(1, 2), listOf(3, 4)))
+    println(grid[1, 0])
+    println(4 in grid)
+    val part = "tlin"
+    println("ko" + part == "kotlin")
+    val users = listOf("Lee" to 30, "Kim" to 30, "Park" to 20)
+    println(users.sortedWith(«compareBy»({ it.second }, { it.first })))
+}`,
           quiz: [
             {
               q: "Kotlin에서 두 String의 내용이 같은지 비교하는 방법은?",
@@ -1226,6 +1471,19 @@ true
               ],
               answer: 0,
               explain: "invoke 규약이 있으면 객체를 함수처럼 괄호로 호출할 수 있다. UseCase 클래스에서 자주 쓴다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "true false",
+                "true true",
+                "false false"
+              ],
+              answer: 0,
+              explain: "==는 equals로 내용을, ===는 같은 객체인지를 비교한다. Pair는 data class다.",
+              code: `val a = 1 to 2
+val b = 1 to 2
+println("\${a == b} \${a === b}")`
             }
           ]
         },
@@ -1339,13 +1597,35 @@ data`,
           ],
           pitfall: "Kotlin의 모든 프로퍼티가 Java public field가 되는 것은 아니다. const는 허용 타입의 최상위/object/companion 프로퍼티 등에 제한된다.",
           practice: "Java Android 레거시 모듈에서 새 Kotlin 함수 호출 인터페이스를 설계한다.",
+          fill: `import java.io.IOException
+
+class Config(«@JvmField» val name: String) {
+    companion object {
+        const val VERSION = 1
+        «@JvmStatic»
+        «@JvmOverloads»
+        fun create(name: String = "default") = Config(name)
+    }
+}
+
+«@Throws»(IOException::class)
+fun load(path: String): String {
+    if (path.isEmpty()) throw IOException("경로 없음")
+    return "data"
+}
+
+fun main() {
+    println(Config.create().name)
+    println(Config.create("prod").name)
+    println(load("a.txt"))
+}`,
           quiz: [
             {
               q: "Java가 Kotlin 기본 인자 함수의 생략 호출을 자연스럽게 하려면?",
               options: [
-                "@JvmOverloads 고려",
-                "무조건 자동 생성",
-                "!! 사용"
+                "@JvmOverloads를 붙인다",
+                "아무것도 하지 않아도 된다",
+                "@JvmStatic을 붙인다"
               ],
               answer: 0,
               explain: "@JvmOverloads로 기본 인자에 따라 추가 JVM 오버로드를 만들 수 있다."
@@ -1484,6 +1764,34 @@ null
           ],
           pitfall: "플랫폼 타입을 non-null 타입 변수에 받으면 컴파일은 되지만 null이 오는 순간 예외가 난다. 오래된 Java 라이브러리의 반환값은 일단 nullable로 받는다. Kotlin의 읽기 전용 List를 Java에 넘기면 Java가 수정할 수 있으므로, 지켜야 하면 toList()로 복사본을 넘긴다.",
           practice: "레거시 Java 모델 클래스에 @Nullable과 @NonNull을 먼저 붙여 두면 Kotlin에서 호출하는 코드가 훨씬 안전해진다. Android SDK는 대부분 어노테이션이 붙어 있어 intent.getStringExtra()가 String?로 보인다.",
+          fill: `import java.util.ArrayDeque
+import java.util.Date
+import java.util.GregorianCalendar
+import java.util.concurrent.Callable
+
+fun main() {
+    val date = Date(0)
+    date.«time» = 1000L
+    println(date.time)
+    val calendar = GregorianCalendar()
+    calendar.«isLenient» = false
+    println(calendar.isLenient)
+
+    val queue = ArrayDeque<String>()
+    val head = queue.peek()
+    println(head?.length ?: "null이 옴")
+    val safe: «String?» = queue.peek()
+    println(safe)
+
+    val call = «Callable» { 21 * 2 }
+    println(call.call())
+
+    val javaList = java.util.ArrayList<String>()
+    javaList.add("a")
+    val readOnly: List<String> = javaList
+    javaList.add("b")
+    println(readOnly)
+}`,
           quiz: [
             {
               q: "Java 메서드 String getTitle()을 Kotlin에서 읽는 자연스러운 코드는?",
@@ -1508,8 +1816,8 @@ null
             {
               q: "Kotlin의 fun names(): List<String> 결과에 Java 코드가 add()를 호출하면?",
               options: [
-                "컴파일된다. Java에서는 java.util.List로 보인다",
-                "Java 컴파일 오류가 난다",
+                "오류 없이 컴파일된다",
+                "add가 없다는 컴파일 오류가 난다",
                 "Kotlin 컴파일러가 막아 준다"
               ],
               answer: 0,

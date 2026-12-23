@@ -26,6 +26,7 @@ for (const part of KA.parts) for (const lesson of part.lessons) {
     seen.add(topic.id);
     for (const key of ["title", "key", "syntax", "why", "java", "kotlin", "pitfall", "practice"]) if (!topic[key]) problems.push(`${topic.id}: ${key} 없음`);
     if (!topic.steps?.length) problems.push(`${topic.id}: steps 없음`);
+    if (!/«[^»]+»/.test(topic.fill || "")) problems.push(`${topic.id}: fill(직접 써 보기) 없음`);
     if (!topic.detail?.length) problems.push(`${topic.id}: detail 없음`);
     for (const b of topic.detail || []) {
       if (!(b.h || b.p || b.list || b.table || b.code)) problems.push(`${topic.id}: detail에 알 수 없는 블록`);
@@ -66,9 +67,9 @@ KA.parts.forEach((part, pi) => {
     let md = `# ${n}강. ${lesson.title}\n\n> ${lesson.desc}\n\n[목차](../CURRICULUM.md) · [학습실 안내](../README.md)\n`;
     lesson.topics.forEach((topic, i) => {
       topicCount++;
-      md += `\n## ${i + 1}. ${topic.title}${topic.level === "deep" ? " (심화)" : ""}\n\n**한 줄 요약:** ${topic.key}\n\n${fence("text", topic.syntax)}\n\n### 개념 정리\n\n${topic.why}\n\n${detailMd(topic.detail)}\n\n### Java\n\n${fence("java", topic.java)}\n\n### Kotlin\n\n${fence("kotlin", topic.kotlin)}\n`;
+      md += `\n## ${i + 1}. ${topic.title}${topic.level === "deep" ? " (심화)" : ""}\n\n**한 줄 요약:** ${topic.key}\n\n${fence("text", topic.syntax)}\n\n### Java\n\n${fence("java", topic.java)}\n\n### Kotlin\n\n${fence("kotlin", topic.kotlin)}\n`;
       if (topic.output) md += `\n<details><summary>실행 결과</summary>\n\n${fence("text", topic.output)}\n\n</details>\n`;
-      md += `\n### 코드 따라가기\n\n${topic.steps.map((s, k) => `${k + 1}. ${s}`).join("\n")}\n\n### 주의할 점\n\n${topic.pitfall}\n\n### Android 실무에서는\n\n${topic.practice}\n\n### 확인 문제\n`;
+      md += `\n### 코드 따라가기\n\n${topic.steps.map((s, k) => `${k + 1}. ${s}`).join("\n")}\n\n### 개념 정리\n\n${topic.why}\n\n${detailMd(topic.detail)}\n\n### 주의할 점\n\n${topic.pitfall}\n\n### Android 실무에서는\n\n${topic.practice}\n\n### 직접 써 보기\n\n${fence("kotlin", topic.fill.replace(/«[^»]+»/g, "____"))}\n\n<details><summary>빈칸 정답</summary>\n\n${[...topic.fill.matchAll(/«([^»|]+)/g)].map((m, k) => `${k + 1}. \`${m[1]}\``).join("\n")}\n\n</details>\n\n### 확인 문제\n`;
       topic.quiz.forEach((q, k) => {
         quizCount++;
         md += `\n**문제 ${k + 1}.** ${q.q}\n\n${q.code ? fence("kotlin", q.code) + "\n\n" : ""}${q.options.map((o) => `- ${o}`).join("\n")}\n\n<details><summary>정답과 해설</summary>\n\n**${q.options[q.answer]}**\n\n${q.explain}\n\n</details>\n`;

@@ -12,6 +12,48 @@
 String? · ?. · ?: · !!
 ~~~
 
+### Java
+
+~~~java
+int length(String name) {
+    return name != null ? name.length() : 0;
+}
+~~~
+
+### Kotlin
+
+~~~kotlin
+fun length(name: String?): Int {
+    return name?.length ?: 0
+}
+
+fun main() {
+    val title: String? = null
+    println(title?.length)        // null이면 호출하지 않고 null
+    println(length(title))
+    println(length("Kotlin"))
+    // val s: String = null       // 컴파일 오류
+    // println(title!!.length)    // 실행하면 NullPointerException
+}
+~~~
+
+<details><summary>실행 결과</summary>
+
+~~~text
+null
+0
+6
+~~~
+
+</details>
+
+### 코드 따라가기
+
+1. String? 타입은 null 가능
+2. name?.length 결과는 Int?
+3. ?: 0이 null을 0으로 대체
+4. 함수 반환 타입은 Int
+
 ### 개념 정리
 
 타입 뒤 ?는 null을 저장할 수 있는 타입이라는 뜻이다. ?.는 왼쪽 값이 null이면 호출하지 않고 null을 반환한다. ?:는 왼쪽이 null이면 오른쪽 값을 평가한다. !!는 null이 아님을 강제하며 실제 null이면 NPE를 던진다.
@@ -58,48 +100,6 @@ String? · ?. · ?: · !!
 - 생성자나 init에서 아직 초기화되지 않은 프로퍼티를 읽은 경우
 - `lateinit`을 초기화하기 전에 읽은 경우(UninitializedPropertyAccessException)
 
-### Java
-
-~~~java
-int length(String name) {
-    return name != null ? name.length() : 0;
-}
-~~~
-
-### Kotlin
-
-~~~kotlin
-fun length(name: String?): Int {
-    return name?.length ?: 0
-}
-
-fun main() {
-    val title: String? = null
-    println(title?.length)        // null이면 호출하지 않고 null
-    println(length(title))
-    println(length("Kotlin"))
-    // val s: String = null       // 컴파일 오류
-    // println(title!!.length)    // 실행하면 NullPointerException
-}
-~~~
-
-<details><summary>실행 결과</summary>
-
-~~~text
-null
-0
-6
-~~~
-
-</details>
-
-### 코드 따라가기
-
-1. String? 타입은 null 가능
-2. name?.length 결과는 Int?
-3. ?: 0이 null을 0으로 대체
-4. 함수 반환 타입은 Int
-
 ### 주의할 점
 
 빈 문자열은 null이 아니다. !!은 null을 해결하는 것이 아니라 오류를 런타임으로 미룬다.
@@ -107,6 +107,30 @@ null
 ### Android 실무에서는
 
 Fragment의 activity?.finish()나 intent.getStringExtra("id") ?: return에 활용한다.
+
+### 직접 써 보기
+
+~~~kotlin
+fun length(name: ____): Int {
+    return name____length ____ 0
+}
+
+fun main() {
+    val title: String? = null
+    println(title____length)
+    println(length(title))
+    println(length("Kotlin"))
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `String?`
+2. `?.`
+3. `?:`
+4. `?.`
+
+</details>
 
 ### 확인 문제
 
@@ -139,6 +163,25 @@ safe call은 null을 반환하고 Elvis 오른쪽의 5가 선택된다.
 
 </details>
 
+**문제 3.** 출력은?
+
+~~~kotlin
+val s: String? = null
+println(s?.length?.plus(1) ?: "없음")
+~~~
+
+- 없음
+- 1
+- null
+
+<details><summary>정답과 해설</summary>
+
+**없음**
+
+s가 null이라 뒤의 호출이 모두 건너뛰어져 전체가 null이고, Elvis가 "없음"을 고른다.
+
+</details>
+
 ## 2. Smart Cast와 as?
 
 **한 줄 요약:** instanceof 검사 뒤에 하던 캐스트를 컴파일러가 대신 한다(스마트 캐스트). 실패할 수 있는 캐스트는 as?로 null을 받는다.
@@ -146,46 +189,6 @@ safe call은 null을 반환하고 Elvis 오른쪽의 5가 선택된다.
 ~~~text
 is · !is · as · as? · Any · Any?
 ~~~
-
-### 개념 정리
-
-Any는 Kotlin 비널 타입의 최상위 타입이고 Any?는 null도 허용한다. is는 런타임 타입을 확인한다. 조건이 확인되고 참조가 안정적이면 컴파일러가 해당 영역에서 타입을 좁히는 Smart Cast를 수행한다. as는 강제 캐스트, as?는 실패 시 null을 반환하는 안전 캐스트다.
-
-#### 타입 검사와 변환 연산자
-
-| 연산자 | 동작 | Java |
-| --- | --- | --- |
-| `x is T` | 타입 검사 | `x instanceof T` |
-| `x !is T` | 부정 | `!(x instanceof T)` |
-| `x as T` | 캐스트. 실패하면 ClassCastException | `(T) x` |
-| `x as? T` | 캐스트. 실패하면 null | 없음 |
-
-#### 스마트 캐스트가 일어나는 자리
-
-- `if (x is String) { ... }` 블록 안
-- `if (x !is String) return` 다음 줄부터
-- `&&`의 오른쪽: `x is String && x.length > 0`
-- `||`의 오른쪽: `x !is String || x.isEmpty()`
-- `when (x) { is Int -> ... }`의 각 분기 안
-- null 검사 뒤: `if (x != null)`
-
-#### 되는 변수와 안 되는 변수
-
-| 대상 | 스마트 캐스트 |
-| --- | --- |
-| 지역 val, 함수 매개변수 | 된다 |
-| 지역 var | 검사와 사용 사이에 대입이 없고, 값을 바꾸는 람다에 잡혀 있지 않으면 된다 |
-| val 프로퍼티 | 같은 모듈 안이고 커스텀 getter와 open이 아니면 된다 |
-| var 프로퍼티 | 안 된다. 다른 스레드나 코드가 그 사이에 바꿀 수 있다 |
-
-- 검사 결과를 지역 val에 담아도 스마트 캐스트가 이어진다(Kotlin 2.0부터): `val isText = x is String; if (isText) x.length`
-- 안 될 때는 지역 val에 복사하거나(`val item = box.item`), `(box.item as? String)?.length`처럼 안전 캐스트와 safe call을 쓴다.
-
-#### Any와 캐스트의 한계
-
-- `Any`는 모든 non-null 타입의 최상위 타입이다(Java의 Object). null까지 포함하는 최상위는 `Any?`다.
-- 숫자 변환은 캐스트가 아니다. `42 as Long`은 ClassCastException이고 `42.toLong()`이 맞다.
-- 제네릭 타입 인자는 검사할 수 없다. `x is List<String>`은 컴파일 오류이고 `x is List<*>`까지만 된다.
 
 ### Java
 
@@ -240,6 +243,46 @@ fun main() {
 3. as?는 타입이 맞지 않으면 예외 대신 null
 4. Elvis 연산자로 기본값 -1 선택
 
+### 개념 정리
+
+Any는 Kotlin 비널 타입의 최상위 타입이고 Any?는 null도 허용한다. is는 런타임 타입을 확인한다. 조건이 확인되고 참조가 안정적이면 컴파일러가 해당 영역에서 타입을 좁히는 Smart Cast를 수행한다. as는 강제 캐스트, as?는 실패 시 null을 반환하는 안전 캐스트다.
+
+#### 타입 검사와 변환 연산자
+
+| 연산자 | 동작 | Java |
+| --- | --- | --- |
+| `x is T` | 타입 검사 | `x instanceof T` |
+| `x !is T` | 부정 | `!(x instanceof T)` |
+| `x as T` | 캐스트. 실패하면 ClassCastException | `(T) x` |
+| `x as? T` | 캐스트. 실패하면 null | 없음 |
+
+#### 스마트 캐스트가 일어나는 자리
+
+- `if (x is String) { ... }` 블록 안
+- `if (x !is String) return` 다음 줄부터
+- `&&`의 오른쪽: `x is String && x.length > 0`
+- `||`의 오른쪽: `x !is String || x.isEmpty()`
+- `when (x) { is Int -> ... }`의 각 분기 안
+- null 검사 뒤: `if (x != null)`
+
+#### 되는 변수와 안 되는 변수
+
+| 대상 | 스마트 캐스트 |
+| --- | --- |
+| 지역 val, 함수 매개변수 | 된다 |
+| 지역 var | 검사와 사용 사이에 대입이 없고, 값을 바꾸는 람다에 잡혀 있지 않으면 된다 |
+| val 프로퍼티 | 같은 모듈 안이고 커스텀 getter와 open이 아니면 된다 |
+| var 프로퍼티 | 안 된다. 다른 스레드나 코드가 그 사이에 바꿀 수 있다 |
+
+- 검사 결과를 지역 val에 담아도 스마트 캐스트가 이어진다(Kotlin 2.0부터): `val isText = x is String; if (isText) x.length`
+- 안 될 때는 지역 val에 복사하거나(`val item = box.item`), `(box.item as? String)?.length`처럼 안전 캐스트와 safe call을 쓴다.
+
+#### Any와 캐스트의 한계
+
+- `Any`는 모든 non-null 타입의 최상위 타입이다(Java의 Object). null까지 포함하는 최상위는 `Any?`다.
+- 숫자 변환은 캐스트가 아니다. `42 as Long`은 ClassCastException이고 `42.toLong()`이 맞다.
+- 제네릭 타입 인자는 검사할 수 없다. `x is List<String>`은 컴파일 오류이고 `x is List<*>`까지만 된다.
+
 ### 주의할 점
 
 변경 가능한 멤버 var나 커스텀 getter는 Smart Cast하기 어려울 수 있다. 지역 val로 복사하거나 ?.를 사용한다.
@@ -247,6 +290,35 @@ fun main() {
 ### Android 실무에서는
 
 (view as? TextView)?.text = "안녕" 처럼 View 타입이 맞을 때만 업데이트한다.
+
+### 직접 써 보기
+
+~~~kotlin
+fun describe(value: Any?): String {
+    if (value ____ String) {
+        return "문자열 길이 ${value.length}"
+    }
+    if (value ____ Int) return "기타"
+    return "정수 ${value + 1}"
+}
+
+fun main() {
+    println(describe("abc"))
+    println(describe(41))
+    println(describe(null))
+    val any: Any = 42
+    val text: String? = any ____ String
+    println(text?.length ?: -1)
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `is`
+2. `!is`
+3. `as?`
+
+</details>
 
 ### 확인 문제
 
@@ -266,13 +338,13 @@ as?는 변환 함수가 아니라 캐스트이며 실패하면 null이다.
 
 **문제 2.** class Box { var item: Any? = null } 에서 if (box.item is String) box.item.length 가 컴파일되지 않는 이유는?
 
-- var 프로퍼티는 검사와 사용 사이에 값이 바뀔 수 있어서
+- var라서 그 사이에 값이 바뀔 수 있어서
 - Any? 타입에는 is를 쓸 수 없어서
 - String에 length 프로퍼티가 없어서
 
 <details><summary>정답과 해설</summary>
 
-**var 프로퍼티는 검사와 사용 사이에 값이 바뀔 수 있어서**
+**var라서 그 사이에 값이 바뀔 수 있어서**
 
 스마트 캐스트는 값이 바뀌지 않는다고 보장될 때만 된다. 지역 val에 복사하거나 (box.item as? String)?.length 로 쓴다.
 
@@ -285,6 +357,48 @@ as?는 변환 함수가 아니라 캐스트이며 실패하면 null이다.
 ~~~text
 ?: return · ?: throw · String! · List<String?>?
 ~~~
+
+### Java
+
+~~~java
+void show(String input) {
+    if (input == null) return;
+    System.out.println(input.length());
+}
+~~~
+
+### Kotlin
+
+~~~kotlin
+fun show(input: String?) {
+    val text = input ?: return     // null이면 여기서 함수 종료
+    println(text.length)           // text는 String
+}
+
+fun main() {
+    show("Kotlin")
+    show(null)                     // 아무것도 출력하지 않음
+    val items: List<String?>? = listOf("A", null, "B")
+    val safe: List<String> = items?.filterNotNull() ?: emptyList()
+    println(safe)
+}
+~~~
+
+<details><summary>실행 결과</summary>
+
+~~~text
+6
+[A, B]
+~~~
+
+</details>
+
+### 코드 따라가기
+
+1. input이 null이면 함수 종료
+2. 그 이후 text는 String
+3. List<String?>?는 리스트와 요소 둘 다 null 가능
+4. filterNotNull()이 null 요소 제거
 
 ### 개념 정리
 
@@ -334,48 +448,6 @@ Java 선언에 null 어노테이션이 없으면 Kotlin은 그 타입을 플랫�
 | `List<String?>?` | 둘 다 |
 | `Map<String, Int?>` | 값이 null일 수 있다 |
 
-### Java
-
-~~~java
-void show(String input) {
-    if (input == null) return;
-    System.out.println(input.length());
-}
-~~~
-
-### Kotlin
-
-~~~kotlin
-fun show(input: String?) {
-    val text = input ?: return     // null이면 여기서 함수 종료
-    println(text.length)           // text는 String
-}
-
-fun main() {
-    show("Kotlin")
-    show(null)                     // 아무것도 출력하지 않음
-    val items: List<String?>? = listOf("A", null, "B")
-    val safe: List<String> = items?.filterNotNull() ?: emptyList()
-    println(safe)
-}
-~~~
-
-<details><summary>실행 결과</summary>
-
-~~~text
-6
-[A, B]
-~~~
-
-</details>
-
-### 코드 따라가기
-
-1. input이 null이면 함수 종료
-2. 그 이후 text는 String
-3. List<String?>?는 리스트와 요소 둘 다 null 가능
-4. filterNotNull()이 null 요소 제거
-
 ### 주의할 점
 
 Java에서 오는 Platform Type은 명시적으로 Nullable 타입에 받거나 라이브러리의 null 어노테이션을 확인한다.
@@ -383,6 +455,31 @@ Java에서 오는 Platform Type은 명시적으로 Nullable 타입에 받거나 
 ### Android 실무에서는
 
 Java 레거시 SDK의 getName() 반환값을 String?에 담아 안전하게 사용한다.
+
+### 직접 써 보기
+
+~~~kotlin
+fun show(input: String?) {
+    val text = input ____
+    println(text.length)
+}
+
+fun main() {
+    show("Kotlin")
+    show(null)
+    val items: List<String?>? = listOf("A", null, "B")
+    val safe: List<String> = items?.____() ?: ____()
+    println(safe)
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `?: return`
+2. `filterNotNull`
+3. `emptyList`
+
+</details>
 
 ### 확인 문제
 
@@ -402,13 +499,13 @@ Java 레거시 SDK의 getName() 반환값을 String?에 담아 안전하게 사�
 
 **문제 2.** null을 반환할 수 있는 Java 메서드 String getName()의 결과를 val n: String = user.name 으로 받으면?
 
-- 컴파일은 되고, null이 오면 대입 시점에 예외가 난다
-- 컴파일 오류가 난다
+- null이 오면 대입하는 순간 예외가 난다
+- 타입이 맞지 않아 컴파일 오류가 난다
 - null이 저장되고 아무 일도 일어나지 않는다
 
 <details><summary>정답과 해설</summary>
 
-**컴파일은 되고, null이 오면 대입 시점에 예외가 난다**
+**null이 오면 대입하는 순간 예외가 난다**
 
 플랫폼 타입은 검사를 강제하지 않는다. non-null 타입에 대입할 때 컴파일러가 넣은 null 검사에서 예외가 난다.
 

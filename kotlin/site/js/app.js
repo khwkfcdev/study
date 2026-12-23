@@ -30,7 +30,10 @@
   function parseHash() {
     const hash = decodeURIComponent(location.hash.slice(1));
     if (["home", "review", "glossary", "cheatsheet", "notes"].includes(hash)) return { type: hash };
-    let m = hash.match(/^t-([a-z0-9-]+)$/);
+    let m = hash.match(/^(part|l|x)-([a-z0-9-]+)$/);
+    if (m && m[1] === "part" && KA.parts.some((p) => p.id === m[2])) return { type: "part", id: m[2] };
+    if (m && m[1] !== "part" && S.lessons.has(m[2])) return { type: m[1] === "l" ? "lesson" : "check", id: m[2] };
+    m = hash.match(/^t-([a-z0-9-]+)$/);
     if (m && S.topics.has(m[1])) return { type: "topic", id: m[1] };
     m = hash.match(/^p-([a-z0-9-]+)$/);
     if (m && S.lessons.has(m[1])) return { type: "project", id: m[1] };
@@ -104,6 +107,21 @@
     }).join("");
   }
 
+  // 위치 표시. 대시보드 › 파트 › 강의 › (현재 주제). 앞의 세 단계는 모두 이동할 수 있다.
+  function crumbs(part, lesson, here) {
+    const items = ['<a href="#home">대시보드</a>'];
+    items.push(lesson ? '<a href="#part-' + part.id + '">' + esc(part.title) + "</a>" : '<span aria-current="page">' + esc(part.title) + "</span>");
+    if (lesson) {
+      const label = no2(S.lessons.get(lesson.id).number) + "강 " + esc(lesson.title);
+      items.push(here ? '<a href="#l-' + lesson.id + '">' + label + "</a>" : '<span aria-current="page">' + label + "</span>");
+    }
+    if (here) items.push('<span aria-current="page">' + esc(here) + "</span>");
+    return '<nav class="crumbs" aria-label="위치">' + items.join('<span aria-hidden="true">›</span>') + "</nav>";
+  }
+
+  // 좁은 칸에 넣으면 잘리는 긴 코드는 나란히 대신 위아래로 놓는다.
+  const compareClass = (topic, mode) => "compare mode-" + mode + ([topic.java, topic.kotlin].some((c) => c.split("\n").some((l) => l.length > 42)) ? " is-stacked" : "");
+
   const markLabel = { new: "아직 안 봄", read: "읽음", passed: "문제 통과" };
   const dot = (mark) => '<span class="dot dot-' + mark + '" title="' + markLabel[mark] + '"></span>';
 
@@ -146,27 +164,68 @@
       '<div class="quiz-options">' + options + "</div>" + feedback + "</div>";
   }
 
+  // ------------------------------------------------------------ 직접 써 보기(빈칸 채우기)
+
+  // fill 문자열의 «정답|다른 정답» 자리를 입력칸으로 바꾼다. 하이라이트가 끊기지 않게 자리표를 넣었다가 바꾼다.
+  function fillBlanks(topic) {
+    const answers = [];
+    const code = topic.fill.replace(/«([^»]+)»/g, (_, a) => { answers.push(a.split("|")); return "\uE000" + String.fromCharCode(0xE100 + answers.length - 1); });
+    return { code, answers };
+  }
+  function fillHTML(topic) {
+    const { code, answers } = fillBlanks(topic);
+    const size = Math.max(...answers.map((a) => a[0].length)) > 12 ? 16 : 11;   // 길이로 답을 짐작하지 못하게 모두 같은 크기
+    const lines = KA.highlight(code, "kotlin").map((line) => '<span class="ln"><span class="ln-text">' + (line || " ").replace(/\uE000([\uE100-\uE1FF])/g, (_, ch) => {
+      const n = ch.charCodeAt(0) - 0xE100;
+      return '<input class="blank" data-blank="' + n + '" size="' + size + '" aria-label="빈칸 ' + (n + 1) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
+    }) + "</span></span>").join("");
+    return '<div class="fill"><div class="pane"><div class="pane-label">KOTLIN · 빈칸 ' + answers.length + '개</div><pre class="code"><code>' + lines + '</code></pre></div>' +
+      '<div class="run-bar"><button type="button" class="btn primary" data-fill-check>채점</button><button type="button" class="btn" data-fill-hint>첫 글자 힌트</button><button type="button" class="btn" data-fill-show>정답 보기</button></div><p class="fill-result" id="fillResult" role="status"></p></div>';
+  }
+  const squash = (text) => text.replace(/[“”]/g, '"').replace(/\s+/g, "");
+  function checkFill(topic, mode) {
+    const { answers } = fillBlanks(topic);
+    const inputs = [...document.querySelectorAll("#s-fill .blank")];
+    if (mode === "show") {
+      inputs.forEach((el, n) => { el.value = answers[n][0]; el.className = "blank is-shown"; });
+      $("fillResult").textContent = "정답을 채웠습니다. 지우고 다시 써 보면 더 오래 기억됩니다.";
+      return;
+    }
+    if (mode === "hint") {
+      const el = inputs.find((x, n) => !answers[n].some((a) => squash(a) === squash(x.value)));
+      if (!el) return checkFill(topic, "check");
+      const answer = answers[+el.dataset.blank][0];
+      el.value = answer.slice(0, Math.max(1, Math.ceil(answer.length / 4))); el.className = "blank"; el.focus();
+      return;
+    }
+    const shown = inputs.some((el) => el.classList.contains("is-shown"));
+    let right = 0;
+    inputs.forEach((el, n) => { const ok = answers[n].some((a) => squash(a) === squash(el.value)); if (ok) right++; el.className = "blank " + (ok ? "is-right" : "is-wrong") + (shown && ok ? " is-shown" : ""); });
+    if (right === inputs.length && !shown) { S.markFilled(topic.id); $("fillState").textContent = "완료한 연습입니다"; $("fillResult").textContent = "모두 맞았습니다."; }
+    else if (right === inputs.length) $("fillResult").textContent = "정답을 본 상태라 완료로 기록하지 않습니다. 빈칸을 지우고 다시 써 보세요.";
+    else { $("fillResult").textContent = inputs.length + "칸 중 " + right + "칸이 맞았습니다. 대소문자와 기호까지 확인하세요."; inputs.find((el) => el.classList.contains("is-wrong")).focus(); }
+  }
+
   // ------------------------------------------------------------ 주변 영역(사이드바, 상단 상태, 오른쪽 안내)
 
   function renderSidebar() {
     const sum = S.summary();
     const due = S.dueQuestions().length;
     const noteCount = new Set([...Object.keys(S.state.notes), ...Object.keys(S.state.bookmarks)]).size;
-    const current = view.type === "topic" ? S.topics.get(view.id).lesson.id : view.type === "project" ? view.id : null;
+    const current = view.type === "topic" ? S.topics.get(view.id).lesson.id : ["project", "lesson", "check"].includes(view.type) ? view.id : null;
     const link = (type, label, count) => '<a class="side-link' + (view.type === type ? " is-active" : "") + '" href="#' + type + '"' + (view.type === type ? ' aria-current="page"' : "") + ">" + label +
       (count ? '<span class="count">' + count + "</span>" : "") + "</a>";
     let html = '<nav class="side-nav" aria-label="메뉴">' + link("home", "대시보드") + link("review", "복습", due) + link("cheatsheet", "Java → Kotlin 대응표") + link("glossary", "문법 사전") + link("notes", "메모 · 북마크", noteCount) + "</nav>" +
       '<div class="side-progress"><div class="bar" role="img" aria-label="문제 통과 ' + sum.passed + "개, 읽음 " + sum.read + "개, 전체 " + sum.total + '개"><span class="bar-passed" style="width:' + (sum.passed / sum.total * 100) + '%"></span><span class="bar-read" style="width:' + (sum.read / sum.total * 100) + '%"></span></div>' +
       "<p>통과 " + sum.passed + " · 읽음 " + sum.read + " / " + sum.total + " 주제</p></div>";
     KA.parts.forEach((part, pi) => {
-      html += '<section class="side-part"><h2>' + no2(pi + 1) + " · " + esc(part.title) + "</h2>";
+      html += '<section class="side-part"><h2><a href="#part-' + part.id + '"' + (view.type === "part" && view.id === part.id ? ' aria-current="page"' : "") + ">" + no2(pi + 1) + " · " + esc(part.title) + "</a></h2>";
       for (const lesson of part.lessons) {
         const info = S.lessons.get(lesson.id), prog = S.lessonProgress(lesson.id), open = lesson.id === current;
-        const target = lesson.topics.find((t) => !S.topicStatus(t.id).passed) || lesson.topics[0];
-        html += '<a class="side-lesson' + (open ? " is-open" : "") + (prog.passed === prog.total ? " is-done" : "") + '" href="#t-' + target.id + '"><span class="num">' + no2(info.number) + '</span><span class="name">' + esc(lesson.title) + '</span><span class="frac">' + prog.passed + "/" + prog.total + "</span></a>";
+        html += '<a class="side-lesson' + (open ? " is-open" : "") + (prog.passed === prog.total ? " is-done" : "") + '" href="#l-' + lesson.id + '"' + (view.type === "lesson" && open ? ' aria-current="page"' : "") + '><span class="num">' + no2(info.number) + '</span><span class="name">' + esc(lesson.title) + '</span><span class="frac">' + prog.passed + "/" + prog.total + "</span></a>";
         if (open) {
           html += '<ol class="side-topics">' + lesson.topics.map((t) => '<li><a href="#t-' + t.id + '"' + (view.type === "topic" && view.id === t.id ? ' class="is-current" aria-current="page"' : "") + ">" + dot(S.topicStatus(t.id).mark) + esc(t.title) + "</a></li>").join("") +
-            '<li><a href="#p-' + lesson.id + '"' + (view.type === "project" ? ' class="is-current" aria-current="page"' : "") + ">" + dot(S.state.projects[lesson.id] ? "passed" : "new") + "종합 실습</a></li></ol>";
+            '<li><a href="#p-' + lesson.id + '"' + (view.type === "project" ? ' class="is-current" aria-current="page"' : "") + ">" + dot(S.state.projects[lesson.id] ? "passed" : "new") + '종합 실습</a></li><li><a href="#x-' + lesson.id + '"' + (view.type === "check" ? ' class="is-current" aria-current="page"' : "") + '><span class="dot dot-check"></span>강의 점검</a></li></ol>';
         }
       }
       html += "</section>";
@@ -189,7 +248,7 @@
     const rail = $("rail");
     if (view.type === "topic") {
       const topic = S.topics.get(view.id).topic;
-      const steps = [["s-key", "한 줄 요약"], ["s-detail", "개념 정리"], ["s-code", "코드 비교"], ["s-steps", "코드 따라가기"], ["s-watch", "주의와 실무"], ["s-quiz", "확인 문제 " + topic.quiz.length + "개"], ["s-note", "메모"]];
+      const steps = [["s-key", "한 줄 요약"], ["s-code", "코드 비교"], ["s-steps", "코드 따라가기"], ["s-detail", "개념 정리"], ["s-watch", "주의와 실무"], ["s-fill", "직접 써 보기"], ["s-quiz", "확인 문제 " + topic.quiz.length + "개"], ["s-note", "메모"]];
       rail.innerHTML = '<p class="rail-title">이 주제의 순서</p><ol class="rail-steps">' + steps.map(([id, label], i) => '<li><button type="button" data-scroll="' + id + '"><span class="step-no">' + (i + 1) + "</span>" + label + "</button></li>").join("") + "</ol>" +
         '<p class="rail-hint">← → 키로 이전·다음 주제로 이동합니다.</p>';
     } else {
@@ -199,6 +258,43 @@
   }
 
   function renderChrome() { renderSidebar(); renderStatus(); }
+
+  // ------------------------------------------------------------ 파트와 강의 개요
+
+  function lessonRow(lesson) {
+    const { number } = S.lessons.get(lesson.id), prog = S.lessonProgress(lesson.id);
+    return '<div class="map-row' + (prog.passed === prog.total ? " is-done" : "") + '"><div class="map-top"><a class="map-lesson" href="#l-' + lesson.id + '"><span class="num">' + no2(number) + "</span>" + esc(lesson.title) + '</a><span class="frac">' + prog.passed + "/" + prog.total + '</span><a class="map-check" href="#x-' + lesson.id + '">강의 점검</a></div><ul class="chips">' +
+      lesson.topics.map((t) => '<li><a href="#t-' + t.id + '">' + dot(S.topicStatus(t.id).mark) + esc(t.title) + "</a></li>").join("") +
+      '<li><a class="chip-project" href="#p-' + lesson.id + '">' + dot(S.state.projects[lesson.id] ? "passed" : "new") + "종합 실습</a></li></ul></div>";
+  }
+
+  function renderPart(id) {
+    const at = KA.parts.findIndex((p) => p.id === id), part = KA.parts[at], prev = KA.parts[at - 1], next = KA.parts[at + 1];
+    const topics = part.lessons.flatMap((l) => l.topics), passed = topics.filter((t) => S.topicStatus(t.id).passed).length;
+    const target = topics.find((t) => !S.topicStatus(t.id).passed) || topics[0];
+    $("main").innerHTML = '<article class="topic">' + crumbs(part) +
+      '<header class="page-head"><p class="eyebrow">파트 ' + no2(at + 1) + "</p><h1>" + esc(part.title) + '</h1><p class="lead">강의 ' + part.lessons.length + "개, 주제 " + topics.length + "개 중 " + passed + '개를 통과했습니다.</p></header>' +
+      '<div class="run-bar"><a class="btn primary" href="#t-' + target.id + '">' + (passed ? "이어서 학습: " : "시작하기: ") + esc(target.title) + "</a></div>" +
+      '<section class="map">' + part.lessons.map((l) => lessonRow(l).replace('<ul class="chips">', '<p class="map-desc">' + esc(l.desc) + '</p><ul class="chips">')).join("") + "</section>" +
+      '<footer class="topic-foot">' + (prev ? '<a class="btn" href="#part-' + prev.id + '"><span class="dir">← 이전 파트</span><span class="ttl">' + esc(prev.title) + "</span></a>" : "<span></span>") + "<span></span>" +
+      (next ? '<a class="btn" href="#part-' + next.id + '"><span class="dir">다음 파트 →</span><span class="ttl">' + esc(next.title) + "</span></a>" : "<span></span>") + "</footer></article>";
+  }
+
+  function renderLesson(id) {
+    const { lesson, part, number } = S.lessons.get(id), all = [...S.lessons.keys()], prev = all[number - 2], next = all[number];
+    const quizCount = lesson.topics.reduce((n, t) => n + t.quiz.length, 0);
+    const target = lesson.topics.find((t) => !S.topicStatus(t.id).passed) || lesson.topics[0];
+    const prog = S.lessonProgress(id);
+    const foot = (key, dir) => '<a class="btn" href="#l-' + key + '"><span class="dir">' + dir + '</span><span class="ttl">' + esc(S.lessons.get(key).lesson.title) + "</span></a>";
+    $("main").innerHTML = '<article class="topic">' + crumbs(part, lesson) +
+      '<header class="page-head"><p class="eyebrow">' + no2(number) + "강</p><h1>" + esc(lesson.title) + '</h1><p class="lead">' + esc(lesson.desc) + "</p></header>" +
+      '<div class="run-bar"><a class="btn primary" href="#t-' + target.id + '">' + (prog.passed + prog.read ? "이어서 학습" : "첫 주제부터 학습") + '</a><a class="btn" href="#x-' + id + '">강의 점검: 문제 ' + quizCount + "개만 풀기</a></div>" +
+      '<section><h2>주제 ' + lesson.topics.length + '개</h2><ol class="topic-list">' + lesson.topics.map((t) => {
+        const st = S.topicStatus(t.id);
+        return '<li><a href="#t-' + t.id + '"><span class="tl-head">' + dot(st.mark) + "<strong>" + esc(t.title) + '</strong><span class="badge badge-' + t.level + '">' + (t.level === "core" ? "핵심" : "심화") + '</span></span><span class="tl-key">' + esc(t.key) + '</span><span class="tl-state">문제 ' + st.right + "/" + st.total + " · 직접 써 보기 " + (S.state.fills[t.id] ? "완료" : "전") + "</span></a></li>";
+      }).join("") + '<li><a href="#p-' + id + '"><span class="tl-head">' + dot(S.state.projects[id] ? "passed" : "new") + '<strong>종합 실습</strong><span class="badge badge-project">실습</span></span><span class="tl-key">' + esc(lesson.project.task) + "</span></a></li></ol></section>" +
+      '<footer class="topic-foot">' + (prev ? foot(prev, "← 이전 강의") : "<span></span>") + "<span></span>" + (next ? foot(next, "다음 강의 →") : "<span></span>") + "</footer></article>";
+  }
 
   // ------------------------------------------------------------ 대시보드
 
@@ -210,47 +306,36 @@
     const resume = lastOk ? S.state.last : "t-" + nextId;
     const resumeTitle = lastOk ? pages[pageIndex(resume)].title : S.topics.get(nextId).topic.title;
     const rate = sum.quizTried ? Math.round(sum.quizRight / sum.quizTried * 100) + "%" : "–";
-    let map = "";
-    KA.parts.forEach((part, pi) => {
-      map += '<div class="map-part"><h3>' + no2(pi + 1) + " · " + esc(part.title) + "</h3>";
-      for (const lesson of part.lessons) {
-        const info = S.lessons.get(lesson.id);
-        map += '<div class="map-row"><a class="map-lesson" href="#t-' + lesson.topics[0].id + '"><span class="num">' + no2(info.number) + "</span>" + esc(lesson.title) + '</a><div class="map-cells">' +
-          lesson.topics.map((t) => { const mark = S.topicStatus(t.id).mark; return '<a class="cell cell-' + mark + '" href="#t-' + t.id + '" title="' + esc(t.title) + " · " + markLabel[mark] + '"><span class="sr">' + esc(t.title) + " " + markLabel[mark] + "</span></a>"; }).join("") +
-          '<a class="cell cell-project' + (S.state.projects[lesson.id] ? " cell-passed" : "") + '" href="#p-' + lesson.id + '" title="종합 실습"><span class="sr">종합 실습</span></a></div></div>';
-      }
-      map += "</div>";
-    });
+    const map = KA.parts.map((part, pi) => '<div class="map-part"><h3><a href="#part-' + part.id + '">' + no2(pi + 1) + " · " + esc(part.title) + "</a></h3>" + part.lessons.map(lessonRow).join("") + "</div>").join("");
+    const left = sum.total - sum.passed;
     $("main").innerHTML =
-      '<header class="page-head"><p class="eyebrow">JAVA 개발자를 위한</p><h1>Kotlin 학습실</h1><p class="lead">아는 Java 코드에서 출발해 Kotlin 문법, 코루틴, Android 실무까지 ' + sum.total + "개 주제를 순서대로 익힙니다. 각 주제는 한 줄 요약, 개념 정리, 코드 비교, 확인 문제로 구성됩니다.</p></header>" +
+      '<header class="page-head"><p class="eyebrow">JAVA 개발자를 위한</p><h1>Kotlin 학습실</h1><p class="lead">아는 Java 코드에서 출발해 Kotlin 문법, 코루틴, Android 실무까지 ' + sum.total + "개 주제를 순서대로 익힙니다. 각 주제는 코드 비교로 시작해 개념을 정리하고, 직접 써 보고, 문제로 확인합니다.</p></header>" +
       '<div class="today"><section class="card card-resume"><p class="card-kicker">' + (started ? "이어서 학습" : "여기서 시작") + "</p><h2>" + esc(resumeTitle) + '</h2><a class="btn primary" href="#' + resume + '">' + (started ? "이어서 보기" : "1강 시작하기") + "</a></section>" +
       '<section class="card card-review"><p class="card-kicker">오늘의 복습</p><h2>' + (due ? due + "문제" : "없음") + "</h2>" + (due ? '<a class="btn" href="#review">복습하기</a>' : '<p class="card-note">문제를 풀면 1 · 3 · 7 · 14 · 30일 간격으로 다시 나옵니다.</p>') + "</section></div>" +
-      '<dl class="stats"><div><dt>문제 통과</dt><dd>' + sum.passed + "<small> / " + sum.total + "</small></dd></div><div><dt>읽기만 함</dt><dd>" + sum.read + "</dd></div><div><dt>퀴즈 정답률</dt><dd>" + rate + "</dd></div></dl>" +
-      '<section class="map"><div class="map-head"><h2>커리큘럼 지도</h2><p class="legend">' + dot("new") + "안 봄 " + dot("read") + "읽음 " + dot("passed") + "문제 통과 <span class=\"cell cell-project legend-cell\"></span>실습</p></div>" + map + "</section>";
+      '<dl class="stats"><div><dt>문제 통과</dt><dd>' + sum.passed + "<small> / " + sum.total + "</small></dd></div><div><dt>직접 써 보기</dt><dd>" + sum.filled + "<small> / " + sum.total + "</small></dd></div><div><dt>퀴즈 정답률</dt><dd>" + rate + "</dd></div><div><dt>오늘 푼 문제</dt><dd>" + sum.solvedToday + "</dd></div></dl>" +
+      (left ? '<p class="pace">남은 주제 ' + left + "개. 하루 2개씩이면 약 " + Math.ceil(left / 2) + "일, 4개씩이면 약 " + Math.ceil(left / 4) + '일 걸립니다. 이미 아는 강의는 <strong>강의 점검</strong>으로 문제만 풀어 건너뛸 수 있습니다.</p>' : "") +
+      '<section class="map"><div class="map-head"><h2>커리큘럼 지도</h2><p class="legend">' + dot("new") + "안 봄 " + dot("read") + "읽음 " + dot("passed") + "문제 통과</p></div>" + map + "</section>";
   }
 
   // ------------------------------------------------------------ 주제
 
   function renderTopic(id) {
     const { topic, lesson, part, index } = S.topics.get(id);
-    const info = S.lessons.get(lesson.id);
     const at = pageIndex("t-" + id), prev = pages[at - 1], next = pages[at + 1];
     const status = S.topicStatus(id);
     const mode = S.state.codeMode;
     const symbols = KA.symbols.filter((s) => s.match.test(topic.kotlin) || s.match.test(topic.syntax));
-    const tabs = [["both", "나란히"], ["java", "Java"], ["kotlin", "Kotlin"]].map(([m, label]) => '<button type="button" role="tab" aria-selected="' + (mode === m) + '" data-code-mode="' + m + '">' + label + "</button>").join("");
+    const tabs = [["both", "함께"], ["java", "Java"], ["kotlin", "Kotlin"]].map(([m, label]) => '<button type="button" role="tab" aria-selected="' + (mode === m) + '" data-code-mode="' + m + '">' + label + "</button>").join("");
     $("main").innerHTML =
       '<article class="topic">' +
-      '<nav class="crumbs" aria-label="위치"><a href="#home">대시보드</a><span>›</span><span>' + esc(part.title) + "</span><span>›</span><span>" + no2(info.number) + "강 " + esc(lesson.title) + "</span></nav>" +
+      crumbs(part, lesson, topic.title) +
       '<header class="topic-head"><div class="topic-meta"><span class="badge badge-' + topic.level + '">' + (topic.level === "core" ? "핵심" : "심화") + "</span><span>주제 " + (index + 1) + " / " + lesson.topics.length + "</span>" + (topic.runnable ? "<span>실행 가능</span>" : "<span>발췌 코드</span>") + "</div>" +
       "<h1>" + esc(topic.title) + '</h1><button type="button" class="btn small bookmark" data-bookmark aria-pressed="' + !!S.state.bookmarks[id] + '">' + (S.state.bookmarks[id] ? "★ 북마크됨" : "☆ 북마크") + "</button></header>" +
 
       '<section id="s-key" class="keycard"><h2>한 줄 요약</h2><p class="key">' + esc(topic.key) + '</p><pre class="syntax"><code>' + esc(topic.syntax) + "</code></pre></section>" +
 
-      '<section id="s-detail" class="detail"><h2>개념 정리</h2><p class="prose">' + esc(topic.why) + "</p>" + detailHTML(topic.detail || []) + "</section>" +
-
       '<section id="s-code"><div class="sec-head"><h2>코드 비교</h2><div class="tabs" role="tablist" aria-label="코드 보기 방식">' + tabs + "</div></div>" +
-      '<div class="compare mode-' + mode + '">' + codePane(topic.java, "java", "JAVA · 이미 아는 방식") + codePane(topic.kotlin, "kotlin", "KOTLIN") + "</div>" +
+      '<div class="' + compareClass(topic, mode) + '">' + codePane(topic.java, "java", "JAVA · 이미 아는 방식") + codePane(topic.kotlin, "kotlin", "KOTLIN") + "</div>" +
       '<div class="run-bar">' + (topic.runnable ? '<button type="button" class="btn primary" data-run>▶ 여기서 실행</button><a class="btn" href="' + esc(crosslink(topic.kotlin)) + '" target="_blank" rel="noopener">Playground에서 열기 ↗</a>' : "") +
       '<button type="button" class="btn" data-copy="kotlin">Kotlin 복사</button><button type="button" class="btn" data-copy="java">Java 복사</button></div>' +
       '<div class="runner" id="runner" hidden></div>' +
@@ -260,7 +345,11 @@
 
       '<section id="s-steps"><h2>코드 따라가기</h2><ol class="steps">' + topic.steps.map((s) => "<li>" + esc(s) + "</li>").join("") + "</ol>" + simHTML(id) + "</section>" +
 
+      '<section id="s-detail" class="detail"><h2>개념 정리</h2><p class="prose">' + esc(topic.why) + "</p>" + detailHTML(topic.detail || []) + "</section>" +
+
       '<section id="s-watch" class="watch"><div class="callout callout-warn"><h2>주의할 점</h2><p>' + esc(topic.pitfall) + '</p></div><div class="callout callout-work"><h2>Android 실무에서는</h2><p>' + esc(topic.practice) + "</p></div></section>" +
+
+      '<section id="s-fill"><div class="sec-head"><h2>직접 써 보기</h2><p class="sec-note" id="fillState">' + (S.state.fills[id] ? "완료한 연습입니다" : "위 예제를 떠올리며 빈칸을 채우세요") + "</p></div>" + fillHTML(topic) + "</section>" +
 
       '<section id="s-quiz"><div class="sec-head"><h2>확인 문제</h2><p class="sec-note">보기 순서는 매번 섞입니다. 모두 맞히면 이 주제가 통과로 표시됩니다.</p></div><div id="quizList">' +
       topic.quiz.map((_, n) => quizHTML(id, n, "topic", "문제 " + (n + 1))).join("") + "</div></section>" +
@@ -381,7 +470,7 @@
     const at = pageIndex("p-" + lessonId), prev = pages[at - 1], next = pages[at + 1];
     const draft = S.state.drafts[lessonId] || "";
     $("main").innerHTML =
-      '<article class="topic"><nav class="crumbs" aria-label="위치"><a href="#home">대시보드</a><span>›</span><span>' + esc(part.title) + "</span><span>›</span><span>" + no2(number) + "강 " + esc(lesson.title) + "</span></nav>" +
+      '<article class="topic">' + crumbs(part, lesson, "종합 실습") +
       '<header class="topic-head"><div class="topic-meta"><span class="badge badge-project">실습</span><span>' + no2(number) + "강 마무리</span></div><h1>종합 실습</h1></header>" +
       '<section class="keycard"><h2>과제</h2><p class="key">' + esc(lesson.project.task) + "</p></section>" +
       '<section><div class="sec-head"><h2>직접 작성</h2><span class="sec-note" id="draftState">입력하면 자동 저장</span></div><textarea id="draftArea" class="field mono" rows="14" spellcheck="false" placeholder="// 여기에 Kotlin 코드를 작성하세요">' + esc(draft) + "</textarea>" +
@@ -398,6 +487,15 @@
 
   function renderReview() {
     const due = S.dueQuestions();
+    if (review && review.i >= review.items.length && review.lesson) {
+      const { lesson, part } = S.lessons.get(review.lesson);
+      const missed = [...new Set(review.wrong)];
+      $("main").innerHTML = crumbs(part, lesson, "강의 점검") + '<header class="page-head"><p class="eyebrow">점검 결과</p><h1>' + review.right + " / " + review.items.length + ' 정답</h1><p class="lead">' + (missed.length ? "아래 주제는 본문을 다시 볼 필요가 있습니다. 나머지는 통과로 표시했습니다." : "모든 주제를 통과로 표시했습니다. 다음 강의로 넘어가도 됩니다.") + "</p></header>" +
+        (missed.length ? '<ul class="list">' + missed.map((id) => '<li><a href="#t-' + id + '">' + esc(S.topics.get(id).topic.title) + "</a></li>").join("") + "</ul>" : "") +
+        '<div class="run-bar"><a class="btn primary" href="#' + (missed.length ? "t-" + missed[0] : S.lessons.get(review.lesson).number < S.lessons.size ? "l-" + [...S.lessons.keys()][S.lessons.get(review.lesson).number] : "home") + '">' + (missed.length ? "틀린 주제부터 보기" : "다음으로") + '</a><a class="btn" href="#l-' + lesson.id + '">강의 개요</a></div>';
+      review = null;
+      return;
+    }
     if (review && review.i >= review.items.length) {
       $("main").innerHTML = '<header class="page-head"><p class="eyebrow">복습 결과</p><h1>' + review.right + " / " + review.items.length + ' 정답</h1><p class="lead">맞힌 문제는 다음 간격 뒤에, 틀린 문제는 다음 복습에 다시 나옵니다.</p></header><div class="run-bar"><a class="btn primary" href="#home">대시보드로</a>' + (due.length ? '<button type="button" class="btn" data-review-start>남은 ' + due.length + "문제 계속</button>" : "") + "</div>";
       review = null;
@@ -405,7 +503,7 @@
     }
     if (review) {
       const item = review.items[review.i], entry = S.topics.get(item.id);
-      $("main").innerHTML = '<header class="page-head"><p class="eyebrow">복습 ' + (review.i + 1) + " / " + review.items.length + '</p><h1 class="h-small">' + esc(entry.topic.title) + '</h1></header><div id="quizList">' + quizHTML(item.id, item.n, "review", no2(S.lessons.get(entry.lesson.id).number) + "강 · " + entry.lesson.title) + "</div>";
+      $("main").innerHTML = (review.lesson ? crumbs(entry.part, entry.lesson, "강의 점검") : "") + '<header class="page-head"><p class="eyebrow">' + (review.lesson ? "강의 점검 " : "복습 ") + (review.i + 1) + " / " + review.items.length + ' · 숫자 키로 고르고 Enter로 넘어갑니다</p><h1 class="h-small">' + esc(entry.topic.title) + '</h1></header><div id="quizList">' + quizHTML(item.id, item.n, "review", no2(S.lessons.get(entry.lesson.id).number) + "강 · " + entry.lesson.title) + "</div>";
       return;
     }
     const weak = [...new Set(Object.entries(S.state.quiz).filter(([, r]) => !r.right).map(([key]) => key.split("#")[0]))];
@@ -416,12 +514,15 @@
   }
 
   function startReview() {
-    const items = S.dueQuestions().slice(0, 10).map(({ id, n }) => ({ id, n }));
-    for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
-    items.forEach(({ id, n }) => shuffles.delete(S.quizKey(id, n)));
-    review = { items, i: 0, right: 0, answered: false, pick: -1 };
+    beginSession(S.dueQuestions().slice(0, 10).map(({ id, n }) => ({ id, n })));
     renderReview();
     window.scrollTo(0, 0);
+  }
+
+  function beginSession(items, lesson) {
+    for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+    items.forEach(({ id, n }) => shuffles.delete(S.quizKey(id, n)));
+    review = { items, lesson, i: 0, right: 0, wrong: [], answered: false, pick: -1 };
   }
 
   // ------------------------------------------------------------ 대응표, 사전, 메모
@@ -524,7 +625,9 @@
   function render() {
     if (view.type === "topic") renderTopic(view.id);
     else if (view.type === "project") renderProject(view.id);
-    else if (view.type === "review") renderReview();
+    else if (view.type === "part") renderPart(view.id);
+    else if (view.type === "lesson") renderLesson(view.id);
+    else if (view.type === "review" || view.type === "check") renderReview();
     else if (view.type === "cheatsheet") renderCheatsheet();
     else if (view.type === "glossary") renderGlossary();
     else if (view.type === "notes") renderNotes();
@@ -532,13 +635,14 @@
     renderRail();
     renderChrome();
     const titles = { home: "", review: "복습", cheatsheet: "Java → Kotlin 대응표", glossary: "문법 사전", notes: "메모 · 북마크" };
-    const name = view.type === "topic" ? S.topics.get(view.id).topic.title : view.type === "project" ? S.lessons.get(view.id).lesson.title + " 실습" : titles[view.type];
+    const name = view.type === "part" ? KA.parts.find((p) => p.id === view.id).title : view.type === "lesson" || view.type === "check" ? S.lessons.get(view.id).lesson.title + (view.type === "check" ? " 점검" : "") : view.type === "topic" ? S.topics.get(view.id).topic.title : view.type === "project" ? S.lessons.get(view.id).lesson.title + " 실습" : titles[view.type];
     document.title = (name ? name + " · " : "") + "Kotlin 학습실";
   }
 
   function route() {
     view = parseHash();
-    if (view.type !== "review") review = null;
+    review = null;
+    if (view.type === "check") beginSession(S.lessons.get(view.id).lesson.topics.flatMap((t) => t.quiz.map((_, n) => ({ id: t.id, n }))), view.id);
     retrying.clear();
     if (view.type === "topic") S.touchLast("t-" + view.id);
     if (view.type === "project") S.touchLast("p-" + view.id);
@@ -566,7 +670,7 @@
       const choice = +d.choice;
       if (card.dataset.mode === "review") {
         const right = S.answer(id, +n, choice);
-        review.answered = true; review.pick = choice; if (right) review.right++;
+        review.answered = true; review.pick = choice; if (right) review.right++; else review.wrong.push(id);
         card.outerHTML = quizHTML(id, +n, "review", card.querySelector(".quiz-no").textContent);
       } else {
         retrying.delete(card.dataset.quiz);
@@ -585,7 +689,10 @@
     if (d.reviewStart !== undefined) return startReview();
     if (d.reviewNext !== undefined) { review.i++; review.answered = false; review.pick = -1; renderReview(); window.scrollTo(0, 0); return; }
     if (d.scroll) { $(d.scroll)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-    if (d.codeMode) { S.state.codeMode = d.codeMode; S.save(); const y = window.scrollY; renderTopic(view.id); window.scrollTo(0, y); return; }
+    if (d.codeMode) { S.state.codeMode = d.codeMode; S.save(); document.querySelector("#s-code .compare").className = compareClass(S.topics.get(view.id).topic, d.codeMode); el.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b === el))); return; }
+    if (d.fillCheck !== undefined) return checkFill(S.topics.get(view.id).topic, "check");
+    if (d.fillHint !== undefined) return checkFill(S.topics.get(view.id).topic, "hint");
+    if (d.fillShow !== undefined) return checkFill(S.topics.get(view.id).topic, "show");
     if (d.run !== undefined) return void startRunner(S.topics.get(view.id).topic.kotlin, el);
     if (d.copy) {
       const text = d.copy === "draft" ? $("draftArea").value : d.copy === "solution" ? S.lessons.get(view.id).lesson.project.solution : S.topics.get(view.id).topic[d.copy];
@@ -608,6 +715,7 @@
 
   document.addEventListener("input", (event) => {
     const el = event.target;
+    if (el.classList.contains("blank")) { el.className = "blank"; return; }
     if (el.id === "noteArea") {
       const id = view.id, value = el.value;
       saveSoon(() => { if (value.trim()) S.state.notes[id] = value; else delete S.state.notes[id]; }, $("noteState"));
@@ -633,7 +741,15 @@
   document.addEventListener("keydown", (event) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable || (event.target.closest && event.target.closest(".runner"));
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openSearch(); return; }
+    if (event.key === "Enter" && event.target.classList.contains("blank") && !event.isComposing) {
+      event.preventDefault();
+      const blanks = [...document.querySelectorAll("#s-fill .blank")], next = blanks[blanks.indexOf(event.target) + 1];
+      if (next) next.focus(); else checkFill(S.topics.get(view.id).topic, "check");
+      return;
+    }
     if (typing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return;
+    if (review && /^[1-9]$/.test(event.key)) { document.querySelectorAll("#quizList .opt:not(:disabled)")[+event.key - 1]?.click(); return; }
+    if (review && event.key === "Enter" && event.target.tagName !== "BUTTON" && event.target.tagName !== "A") { document.querySelector("[data-review-next]")?.click(); return; }
     if (event.key === "/") { event.preventDefault(); openSearch(); return; }
     if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && (view.type === "topic" || view.type === "project")) {
       const at = pageIndex((view.type === "topic" ? "t-" : "p-") + view.id);

@@ -5,6 +5,427 @@ KA.addPart({
   title: "Android 실무",
   lessons: [
     {
+      id: "project-setup",
+      title: "프로젝트 설정과 JSON",
+      desc: "Android 프로젝트의 Gradle 설정을 읽고 고치는 방법과, 서버 JSON을 Kotlin 객체로 바꾸는 kotlinx.serialization을 다룹니다.",
+      topics: [
+        {
+          id: "gradle-setup",
+          title: "Gradle 설정: 플러그인, 버전 카탈로그, KSP",
+          level: "core",
+          key: "Compose, Hilt, Room은 라이브러리 추가만으로 동작하지 않고 Gradle 플러그인이 함께 필요하다. 버전은 libs.versions.toml 한 곳에 모으고, 코드 생성은 kapt 대신 KSP를 쓴다.",
+          syntax: "plugins { alias(libs.plugins.ksp) } · implementation(libs.xxx) · ksp(libs.xxx) · testImplementation · libs.versions.toml",
+          why: "Android 빌드는 플러그인이 하는 일과 의존성이 하는 일로 나뉜다. 플러그인은 컴파일 과정 자체를 바꾼다. Compose 컴파일러 플러그인은 @Composable 함수를 변환하고, KSP는 어노테이션을 읽어 Room과 Hilt의 구현 코드를 만든다. 의존성은 컴파일하고 실행할 때 쓸 라이브러리다. 라이브러리만 추가하고 플러그인이나 ksp 줄을 빠뜨리면 구현체를 찾지 못하는 오류가 난다. 버전 카탈로그는 버전과 좌표를 파일 하나에 모아 여러 모듈이 같은 버전을 쓰게 한다.",
+          detail: [
+            { h: "자주 쓰는 플러그인" },
+            {
+              table: {
+                head: ["플러그인", "하는 일", "필요한 때"],
+                rows: [
+                  ["`com.android.application`", "앱 모듈을 빌드한다", "앱 모듈"],
+                  ["`com.android.library`", "라이브러리 모듈을 빌드한다", "나눈 모듈"],
+                  ["`org.jetbrains.kotlin.android`", "Kotlin 컴파일", "AGP 8까지. AGP 9부터는 내장이라 제거한다"],
+                  ["`org.jetbrains.kotlin.plugin.compose`", "@Composable 함수 변환", "Compose를 쓸 때(Kotlin 2.0부터)"],
+                  ["`org.jetbrains.kotlin.plugin.serialization`", "@Serializable 변환 코드 생성", "JSON, Navigation route"],
+                  ["`com.google.devtools.ksp`", "어노테이션 기반 코드 생성", "Room, Hilt, Moshi"],
+                  ["`com.google.dagger.hilt.android`", "Hilt 컴포넌트 연결", "Hilt를 쓸 때"]
+                ]
+              }
+            },
+            {
+              list: [
+                "AGP 9에서 `org.jetbrains.kotlin.android`를 그대로 적용하면 빌드가 실패한다. 인터넷 예제의 상당수가 AGP 8 기준이라 이 줄이 남아 있다.",
+                "Compose 컴파일러와 serialization 플러그인의 버전은 Kotlin 버전과 같다."
+              ]
+            },
+            { h: "의존성 설정의 종류" },
+            {
+              table: {
+                head: ["설정", "의미"],
+                rows: [
+                  ["`implementation`", "이 모듈에서만 쓴다. 기본 선택"],
+                  ["`api`", "이 모듈을 쓰는 다른 모듈에도 노출한다"],
+                  ["`ksp`", "코드 생성기. 앱에는 들어가지 않는다"],
+                  ["`testImplementation`", "JVM 단위 테스트용"],
+                  ["`androidTestImplementation`", "기기에서 도는 계측 테스트용"],
+                  ["`debugImplementation`", "디버그 빌드에만 포함"],
+                  ["`platform(...)`", "BOM. 여러 라이브러리의 버전을 한 번에 맞춘다"]
+                ]
+              }
+            },
+            { h: "버전 카탈로그" },
+            { p: "`gradle/libs.versions.toml` 파일에 적는다. 이름의 `-`는 코드에서 `.`으로 바뀐다(`room-runtime` → `libs.room.runtime`)." },
+            {
+              table: {
+                head: ["구역", "내용", "예"],
+                rows: [
+                  ["`[versions]`", "버전 이름과 값", "`kotlin = \"2.4.21\"`"],
+                  ["`[libraries]`", "라이브러리 좌표", "`junit = { module = \"junit:junit\", version.ref = \"junit\" }`"],
+                  ["`[plugins]`", "플러그인 ID", "`ksp = { id = \"com.google.devtools.ksp\", version.ref = \"ksp\" }`"],
+                  ["`[bundles]`", "함께 쓰는 라이브러리 묶음", "`compose = [\"ui\", \"material3\"]`"]
+                ]
+              }
+            },
+            { h: "SDK 버전 세 가지" },
+            {
+              table: {
+                head: ["설정", "의미"],
+                rows: [
+                  ["`minSdk`", "설치할 수 있는 가장 낮은 Android 버전"],
+                  ["`targetSdk`", "동작을 맞춰 검증한 버전. 올리면 새 제한이 적용된다"],
+                  ["`compileSdk`", "컴파일할 때 쓸 수 있는 API의 버전. 실행 동작은 바꾸지 않는다"]
+                ]
+              }
+            },
+            { h: "kapt와 KSP" },
+            {
+              table: {
+                head: ["항목", "kapt", "KSP"],
+                rows: [
+                  ["방식", "Java 스텁을 만든 뒤 Java 프로세서 실행", "Kotlin 코드를 직접 읽는다"],
+                  ["속도", "느리다", "빠르다"],
+                  ["상태", "AGP 9의 내장 Kotlin과 함께 쓸 수 없다. KSP로 옮긴다", "권장"]
+                ]
+              }
+            },
+            { h: "오류 메시지로 원인 찾기" },
+            {
+              table: {
+                head: ["증상", "먼저 볼 곳"],
+                rows: [
+                  ["구현 클래스(`..._Impl`)를 찾을 수 없다", "`ksp(room-compiler)` 줄"],
+                  ["Unresolved reference: libs.xxx", "toml의 이름, `-`와 `.`의 변환"],
+                  ["Serializer for class is not found", "serialization 플러그인"],
+                  ["plugin is no longer required", "AGP 9에 남아 있는 kotlin-android 플러그인"]
+                ]
+              }
+            }
+          ],
+          java: `// 예전 Java 프로젝트의 build.gradle (Groovy)
+apply plugin: 'com.android.application'
+
+android {
+    compileSdkVersion 30
+    defaultConfig { minSdkVersion 21 }
+}
+dependencies {
+    implementation 'androidx.room:room-runtime:2.3.0'      // 버전을 줄마다 직접 적음
+    annotationProcessor 'androidx.room:room-compiler:2.3.0'
+}`,
+          kotlin: `// gradle/libs.versions.toml에 이름과 버전을 정의해 두고 libs.xxx로 쓴다
+
+// app/build.gradle.kts
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)       // @Composable 변환
+    alias(libs.plugins.kotlin.serialization)   // @Serializable 변환
+    alias(libs.plugins.ksp)                    // Room, Hilt 코드 생성
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "com.example.photos"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "com.example.photos"
+        minSdk = 26
+        targetSdk = libs.versions.targetSdk.get().toInt()
+    }
+    buildFeatures { compose = true }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))   // Compose 버전을 한 번에 맞춤
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)                      // 빠뜨리면 DAO 구현이 없다는 오류
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    testImplementation(libs.junit)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}`,
+          steps: [
+            "plugins 블록이 컴파일 과정을 바꿀 플러그인을 적용",
+            "libs.xxx는 libs.versions.toml에 정의한 이름을 가리킴",
+            "android 블록이 SDK 버전과 앱 ID를 정함",
+            "implementation은 라이브러리를, ksp는 코드 생성기를 추가",
+            "BOM이 Compose 라이브러리들의 버전을 서로 맞는 조합으로 고정"
+          ],
+          pitfall: "ksp(...) 줄을 빠뜨리면 컴파일은 되는데 실행 중 Room 구현 클래스를 찾지 못하거나 Hilt 컴포넌트가 만들어지지 않는다. Kotlin과 KSP, Compose 컴파일러 플러그인은 버전이 서로 맞아야 한다. Kotlin을 올릴 때 함께 확인한다.",
+          practice: "새 프로젝트는 Android Studio 템플릿이 만든 설정에서 시작하고, 라이브러리를 추가할 때 카탈로그에 먼저 등록한다. 기존 프로젝트라면 plugins 블록과 카탈로그부터 읽으면 무엇을 쓰는 프로젝트인지 바로 보인다.",
+          fill: `plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.«compose.compiler»)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.«ksp»)
+    alias(libs.plugins.hilt)
+}
+
+android {
+    namespace = "com.example.photos"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "com.example.photos"
+        minSdk = 26
+        targetSdk = libs.versions.targetSdk.get().toInt()
+    }
+    buildFeatures { compose = true }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.material3)
+    «implementation»(libs.androidx.room.runtime)
+    «ksp»(libs.androidx.room.compiler)
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    «testImplementation»(libs.junit)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}`,
+          quiz: [
+            {
+              q: "Room 라이브러리는 추가했는데 DAO 구현이 만들어지지 않는다. 빠뜨렸을 가능성이 큰 것은?",
+              options: [
+                "ksp(room-compiler) 줄",
+                "buildFeatures의 compose = true",
+                "testImplementation 줄"
+              ],
+              answer: 0,
+              explain: "DAO의 구현 코드는 KSP가 room-compiler를 실행해 만든다. runtime만 있으면 인터페이스만 있고 구현이 없다."
+            },
+            {
+              q: "implementation과 plugins의 차이로 맞는 것은?",
+              options: [
+                "플러그인은 컴파일 과정을 바꾸고, implementation은 라이브러리를 더한다",
+                "플러그인은 테스트에만, implementation은 앱에만 적용된다",
+                "둘은 같은 일을 하고 적는 위치만 다르다"
+              ],
+              answer: 0,
+              explain: "Compose나 serialization처럼 코드를 변환해야 하는 기능은 라이브러리와 플러그인이 둘 다 필요하다."
+            }
+          ]
+        },
+        {
+          id: "serialization",
+          title: "kotlinx.serialization으로 JSON 다루기",
+          level: "core",
+          runnable: true,
+          key: "Gson의 자리를 @Serializable data class가 대신한다. 필드가 없으면 기본값을 쓰고, 기본값도 없으면 조용히 null을 넣는 대신 예외를 던진다.",
+          syntax: `@Serializable · @SerialName("user_id") · Json { ignoreUnknownKeys = true } · decodeFromString<T>() · encodeToString()`,
+          why: "Gson은 리플렉션으로 객체를 만들기 때문에 Kotlin의 규칙을 모른다. non-null 필드가 JSON에 없으면 null이 들어가고 기본값도 무시된다. kotlinx.serialization은 컴파일러 플러그인이 클래스마다 변환 코드를 만들어 생성자를 정상적으로 호출한다. 그래서 non-null과 기본값이 지켜지고, 잘못된 응답은 받는 자리에서 바로 드러난다.",
+          detail: [
+            { h: "어노테이션" },
+            {
+              table: {
+                head: ["어노테이션", "역할"],
+                rows: [
+                  ["`@Serializable`", "변환 대상 클래스 표시. 필수"],
+                  ["`@SerialName(\"user_id\")`", "JSON의 필드 이름이나 enum 값, sealed 하위 타입의 이름 지정"],
+                  ["`@Transient`", "변환에서 제외. 기본값이 있어야 한다(kotlinx.serialization의 것을 import)"],
+                  ["`@EncodeDefault`", "기본값과 같아도 항상 출력"]
+                ]
+              }
+            },
+            { h: "Json 설정" },
+            {
+              table: {
+                head: ["옵션", "기본값", "켜면"],
+                rows: [
+                  ["`ignoreUnknownKeys`", "false", "클래스에 없는 필드를 무시"],
+                  ["`encodeDefaults`", "false", "기본값과 같은 프로퍼티도 출력"],
+                  ["`explicitNulls`", "true", "(끄면) null 필드를 생략하고, 없는 nullable 필드를 null로 읽음"],
+                  ["`coerceInputValues`", "false", "모르는 enum 값이나 non-null 자리의 null을 기본값으로"],
+                  ["`prettyPrint`", "false", "들여쓰기해서 출력"]
+                ]
+              }
+            },
+            {
+              list: [
+                "인스턴스를 만드는 비용이 있으므로 호출할 때마다 `Json { }`을 만들지 않고 하나를 공유한다."
+              ]
+            },
+            { h: "필드가 없거나 null일 때" },
+            {
+              table: {
+                head: ["선언", "JSON에 없음", "JSON이 null"],
+                rows: [
+                  ["`val a: String`", "예외", "예외"],
+                  ["`val a: String = \"x\"`", "\"x\"", "예외. `coerceInputValues`면 \"x\""],
+                  ["`val a: String?`", "예외. `explicitNulls = false`면 null", "null"],
+                  ["`val a: String? = null`", "null", "null"]
+                ]
+              }
+            },
+            {
+              list: [
+                "nullable이라고 해서 자동으로 선택 필드가 되지 않는다. 없을 수 있는 필드에는 기본값을 준다."
+              ]
+            },
+            { h: "변환할 수 있는 타입" },
+            {
+              list: [
+                "기본 타입, String, enum, List, Set, Map, Pair, nullable, 그리고 `@Serializable`이 붙은 클래스와 object.",
+                "sealed 타입은 어느 하위 타입인지를 `type` 필드로 구분한다.",
+                "날짜처럼 어노테이션을 붙일 수 없는 타입은 `KSerializer<T>`를 직접 만들어 `@Serializable(with = ...)`로 지정한다."
+              ]
+            },
+            { h: "라이브러리 비교" },
+            {
+              table: {
+                head: ["항목", "Gson", "Moshi", "kotlinx.serialization"],
+                rows: [
+                  ["방식", "리플렉션", "코드 생성 또는 리플렉션", "컴파일러 플러그인"],
+                  ["non-null 지킴", "아니다", "그렇다", "그렇다"],
+                  ["기본값 지킴", "아니다", "그렇다", "그렇다"],
+                  ["제네릭", "TypeToken", "Types", "`decodeFromString<List<User>>`"]
+                ]
+              }
+            }
+          ],
+          java: `// Gson
+class User {
+    @SerializedName("user_id") long id;
+    String name;
+    String nickname;
+    List<String> tags = new ArrayList<>();
+}
+User user = new Gson().fromJson(text, User.class);
+// name이 JSON에 없어도 오류 없이 null이 들어간다.
+String out = new Gson().toJson(user);`,
+          kotlin: `import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class User(
+    @SerialName("user_id") val id: Long,   // JSON 이름이 다를 때
+    val name: String,
+    val nickname: String? = null,          // 없으면 null
+    val tags: List<String> = emptyList()   // 없으면 빈 리스트
+)
+
+val json = Json { ignoreUnknownKeys = true }   // 모르는 필드는 무시
+
+fun main() {
+    val text = """{"user_id": 7, "name": "Kim", "grade": "A"}"""
+    val user = json.decodeFromString<User>(text)
+    println(user)
+    println(json.encodeToString(user))       // 기본값과 같은 필드는 생략
+    try {
+        json.decodeFromString<User>("""{"user_id": 8}""")
+    } catch (e: SerializationException) {
+        println("name이 없어 실패")            // Gson이라면 null이 들어간다
+    }
+}`,
+          output: `User(id=7, name=Kim, nickname=null, tags=[])
+{"user_id":7,"name":"Kim"}
+name이 없어 실패`,
+          steps: [
+            "컴파일러 플러그인이 @Serializable 클래스의 변환 코드를 생성",
+            "@SerialName이 JSON의 user_id를 id 프로퍼티에 연결",
+            "모르는 필드 grade는 ignoreUnknownKeys 덕분에 무시",
+            "nickname과 tags는 JSON에 없으므로 기본값을 사용",
+            "필수 필드 name이 없는 JSON은 SerializationException으로 실패"
+          ],
+          pitfall: "ignoreUnknownKeys의 기본값은 false다. 켜지 않으면 서버가 필드를 하나 추가하는 순간 앱의 파싱이 실패한다. 반대로 서버가 뺄 수 있는 필드에는 기본값을 준다. Gradle에 serialization 플러그인을 추가하지 않으면 실행 중 serializer를 찾지 못한다는 예외가 난다.",
+          practice: "Retrofit에는 converter-kotlinx-serialization을 붙이고, Navigation의 route도 @Serializable로 선언한다. Json 인스턴스는 앱에서 하나를 만들어 Hilt로 공유한다.",
+          fill: `import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+«@Serializable»
+data class User(
+    «@SerialName»("user_id") val id: Long,
+    val name: String,
+    val nickname: String? = null,
+    val tags: List<String> = emptyList()
+)
+
+val json = Json { «ignoreUnknownKeys» = true }
+
+fun main() {
+    val text = """{"user_id": 7, "name": "Kim", "grade": "A"}"""
+    val user = json.«decodeFromString»<User>(text)
+    println(user)
+    println(json.«encodeToString»(user))
+    try {
+        json.decodeFromString<User>("""{"user_id": 8}""")
+    } catch (e: SerializationException) {
+        println("name이 없어 실패")
+    }
+}`,
+          quiz: [
+            {
+              q: "Json 기본 설정에서 클래스에 없는 필드가 JSON에 있으면?",
+              options: [
+                "예외가 발생한다",
+                "무시하고 계속 읽는다",
+                "null로 채워진다"
+              ],
+              answer: 0,
+              explain: "기본값은 엄격한 모드다. 서버 응답을 읽을 때는 Json { ignoreUnknownKeys = true }로 만든다."
+            },
+            {
+              q: "val name: String 필드가 JSON에 없을 때 Gson과 kotlinx.serialization의 차이는?",
+              options: [
+                "Gson은 null을 넣고, serialization은 예외를 던진다",
+                "Gson은 예외를 던지고, serialization은 null을 넣는다",
+                "둘 다 빈 문자열을 넣는다"
+              ],
+              answer: 0,
+              explain: "Gson은 생성자를 거치지 않고 필드를 채워 non-null 타입에도 null이 들어간다. 문제가 한참 뒤에 NPE로 나타난다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "{\"a\":1}",
+                "{\"a\":1,\"b\":0}",
+                "P(a=1, b=0)"
+              ],
+              answer: 0,
+              explain: "기본값과 같은 프로퍼티는 출력에서 빠진다. 항상 넣으려면 Json { encodeDefaults = true }를 쓴다.",
+              code: `@Serializable
+data class P(val a: Int, val b: Int = 0)
+
+fun main() {
+    println(Json.encodeToString(P(1)))
+}`
+            }
+          ]
+        }
+      ],
+      project: {
+        task: "서버가 주는 사용자 목록 JSON을 읽어 활성 사용자의 이름만 출력하세요. 응답에는 앱이 모르는 필드가 있고, nickname은 없을 수 있습니다.",
+        solution: `import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class UserDto(
+    val id: Long,
+    val name: String,
+    val nickname: String? = null,                  // 없을 수 있는 필드는 기본값
+    @SerialName("is_active") val isActive: Boolean
+)
+
+val json = Json { ignoreUnknownKeys = true }       // 모르는 필드는 무시
+
+fun main() {
+    val text = """
+        [{"id":1,"name":"Kim","is_active":true,"grade":"A"},
+         {"id":2,"name":"Lee","nickname":"L","is_active":false}]
+    """
+    val users = json.decodeFromString<List<UserDto>>(text)
+    println(users.filter { it.isActive }.map { it.name })   // [Kim]
+}`
+      },
+      interview: "KSP와 kapt의 차이, 버전 카탈로그를 쓰는 이유, Gson 대신 kotlinx.serialization을 고르는 이유를 설명하세요."
+    },
+    {
       id: "compose",
       title: "Compose와 상태 관리",
       desc: "선언형 UI의 기본 문법, 상태 호이스팅, 부수 효과 처리를 View 시스템과 비교합니다.",
@@ -104,6 +525,13 @@ fun Counter() {
           ],
           pitfall: "일반 var만 변경하면 Compose가 자동 관찰하지 않는다. remember는 프로세스 종료 또는 Composition 제거를 버티는 저장소가 아니다. import getValue/setValue 필요.",
           practice: "카운터, 입력폼, 접힘 여부 등 화면 내부 일시적 상태를 다룬다.",
+          fill: `«@Composable»
+fun Counter() {
+    var count «by» «remember» { «mutableStateOf»(0) }
+    Button(onClick = { count++ }) {
+        Text("Count: $count")
+    }
+}`,
           quiz: [
             {
               q: "remember만 사용한 값이 프로세스 종료 뒤 반드시 보존되나?",
@@ -118,8 +546,8 @@ fun Counter() {
             {
               q: "@Composable 함수 안에서 var count = 0 으로 선언하고 클릭할 때 count++ 하면?",
               options: [
-                "화면이 갱신되지 않는다. Compose가 관찰하는 State가 아니다",
-                "정상적으로 갱신된다",
+                "화면이 갱신되지 않는다",
+                "클릭할 때마다 갱신된다",
                 "컴파일 오류가 난다"
               ],
               answer: 0,
@@ -229,6 +657,19 @@ fun NameList(names: List<String>, onSelect: (String) -> Unit) {
           ],
           pitfall: "상태를 무조건 모든 Composable에 저장하지 않는다. 변경 가능한 목록을 직접 수정하면 관찰되지 않을 수 있다. 안정적 key와 상태 소유권을 고려한다.",
           practice: "사진 가이드 목록에서 항목 선택 이벤트만 ViewModel에 전달한다.",
+          fill: `@Composable
+fun NameList(names: List<String>, onSelect: «(String) -> Unit») {
+    «LazyColumn»(modifier = Modifier.fillMaxSize()) {
+        «items»(names) { name ->
+            Text(
+                text = name,
+                modifier = Modifier
+                    .«clickable» { onSelect(name) }
+                    .padding(16.dp)
+            )
+        }
+    }
+}`,
           quiz: [
             {
               q: "상태 호이스팅의 장점은?",
@@ -243,9 +684,9 @@ fun NameList(names: List<String>, onSelect: (String) -> Unit) {
             {
               q: "Modifier.padding(16.dp).clickable { } 와 Modifier.clickable { }.padding(16.dp) 의 차이는?",
               options: [
-                "앞은 여백 안쪽만, 뒤는 여백까지 클릭 영역이다",
-                "차이가 없다",
-                "앞의 코드는 컴파일되지 않는다"
+                "뒤쪽만 여백까지 클릭 영역이다",
+                "앞쪽만 여백까지 클릭 영역이다",
+                "둘 다 여백까지 클릭 영역이다"
               ],
               answer: 0,
               explain: "Modifier는 쓴 순서대로 바깥에서 안으로 적용된다. clickable을 먼저 쓰면 그 뒤의 padding까지 클릭 영역에 들어간다."
@@ -356,6 +797,31 @@ fun DetailScreen(photoId: Long, viewModel: DetailViewModel, snackbar: SnackbarHo
           ],
           pitfall: "LaunchedEffect(Unit)은 화면에 들어올 때마다 실행된다. 뒤로 돌아왔을 때 다시 로딩되는 원인이 흔히 이것이다. 한 번만 필요한 로딩은 ViewModel의 init이나 stateIn에 둔다. rememberSaveable에는 Bundle에 들어갈 수 있는 타입(기본형, String, Parcelable)만 넣는다.",
           practice: "입력 중인 텍스트, 스크롤 위치, 선택한 탭은 rememberSaveable에, 서버에서 받은 데이터는 ViewModel에 둔다.",
+          fill: `@Composable
+fun DetailScreen(photoId: Long, viewModel: DetailViewModel, snackbar: SnackbarHostState) {
+    var memo by «rememberSaveable» { mutableStateOf("") }
+    val scope = «rememberCoroutineScope»()
+
+    «LaunchedEffect»(photoId) {
+        viewModel.load(photoId)
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    «DisposableEffect»(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        «onDispose» { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    Column {
+        TextField(value = memo, onValueChange = { memo = it })
+        Button(onClick = {
+            scope.launch { snackbar.showSnackbar("저장됨") }
+        }) { Text("저장") }
+    }
+}`,
           quiz: [
             {
               q: "Composable 본문에 viewModel.load()를 직접 쓰면 안 되는 이유는?",
@@ -372,7 +838,7 @@ fun DetailScreen(photoId: Long, viewModel: DetailViewModel, snackbar: SnackbarHo
               options: [
                 "rememberSaveable",
                 "remember",
-                "일반 var"
+                "LaunchedEffect"
               ],
               answer: 0,
               explain: "remember는 Activity가 다시 만들어지면 값을 잃는다. rememberSaveable은 저장된 인스턴스 상태에 값을 넣어 둔다."
@@ -386,6 +852,183 @@ fun DetailScreen(photoId: Long, viewModel: DetailViewModel, snackbar: SnackbarHo
               ],
               answer: 0,
               explain: "key가 바뀌면 진행 중이던 코루틴을 취소하고 새로 시작한다. key가 같으면 재구성에도 유지된다."
+            }
+          ]
+        },
+        {
+          id: "compose-performance",
+          title: "Compose 성능: 재구성 건너뛰기와 상태 읽기 위치",
+          level: "deep",
+          key: "재구성은 상태를 읽은 곳에서 일어난다. 자주 바뀌는 값은 읽는 위치를 아래로, 늦게 옮긴다. 목록에는 key를, 자주 바뀌는 값에서 계산한 조건에는 derivedStateOf를 쓴다.",
+          syntax: "items(list, key = { it.id }) · remember { derivedStateOf { } } · Modifier.offset { } · @Immutable",
+          why: "Compose는 상태를 읽은 Composable만 다시 실행하고, 다시 실행하더라도 인자가 그대로인 자식은 건너뛴다. Kotlin 2.0.20부터는 모든 재시작 가능한 Composable이 건너뛰기 대상이다(strong skipping). 안정적인 타입은 equals로, 불안정한 타입은 같은 객체인지(===)로 비교한다. 그래서 성능 문제의 대부분은 스크롤 위치처럼 매 프레임 바뀌는 값을 너무 위에서 읽거나, 매번 새 리스트를 만들어 넘기는 데서 나온다.",
+          detail: [
+            { h: "화면을 그리는 세 단계" },
+            {
+              table: {
+                head: ["단계", "하는 일", "여기서 상태를 읽으면"],
+                rows: [
+                  ["Composition", "Composable을 실행해 무엇을 그릴지 정한다", "재구성부터 다시"],
+                  ["Layout", "크기와 위치를 정한다", "배치부터 다시. 재구성은 건너뛴다"],
+                  ["Drawing", "그린다", "그리기만 다시"]
+                ]
+              }
+            },
+            {
+              list: [
+                "자주 바뀌는 값일수록 늦은 단계에서 읽는다. `Modifier.offset { }`은 배치, `Modifier.graphicsLayer { }`와 `drawBehind { }`는 그리기 단계다."
+              ]
+            },
+            { h: "재구성을 건너뛰는 조건" },
+            {
+              table: {
+                head: ["인자의 종류", "비교 방법", "예"],
+                rows: [
+                  ["안정적(stable)", "`equals`", "기본 타입, String, val만 가진 data class, 람다"],
+                  ["불안정(unstable)", "`===`", "`List`, `Map` 같은 컬렉션 인터페이스, var를 가진 클래스, Compose를 쓰지 않는 모듈의 클래스"]
+                ]
+              }
+            },
+            {
+              list: [
+                "Kotlin 2.0.20부터 기본인 strong skipping 덕분에 불안정한 인자가 있어도 같은 객체면 건너뛴다. 람다도 자동으로 기억된다.",
+                "그래서 리스트를 화면 본문에서 매번 새로 만들지 않는 것이 중요하다. 정렬과 필터는 ViewModel이나 `remember(list) { }`에서 한다.",
+                "`@Immutable`과 `@Stable`은 ===가 아니라 equals로 비교하게 만들고 싶을 때만 붙인다. 사실이 아닌 클래스에 붙이면 화면이 갱신되지 않는다."
+              ]
+            },
+            { h: "상황별 해결" },
+            {
+              table: {
+                head: ["증상", "원인", "고치는 방법"],
+                rows: [
+                  ["항목 하나를 바꾸면 목록이 통째로 재구성", "key가 없다", "`items(list, key = { it.id })`"],
+                  ["스크롤할 때마다 화면 전체가 재구성", "위쪽에서 스크롤 값을 읽는다", "`derivedStateOf`, 또는 값 대신 `() -> Int`를 넘긴다"],
+                  ["입력할 때마다 느려진다", "본문에서 정렬, 필터", "`remember(list, query) { }`나 ViewModel로"],
+                  ["처음 실행이 느리다", "아직 컴파일되지 않은 코드", "Baseline Profile"]
+                ]
+              }
+            },
+            { h: "remember, derivedStateOf 고르기" },
+            {
+              table: {
+                head: ["하려는 일", "쓸 것"],
+                rows: [
+                  ["입력이 바뀔 때마다 다시 계산하고 저장", "`remember(input) { 계산 }`"],
+                  ["자주 바뀌는 상태에서 드물게 바뀌는 결과를 뽑기", "`remember { derivedStateOf { } }`"],
+                  ["값의 변화를 코루틴에서 처리", "`snapshotFlow { }`"]
+                ]
+              }
+            },
+            { h: "측정하는 순서" },
+            {
+              list: [
+                "릴리스 빌드로 느린지 먼저 확인한다. 디버그 빌드는 원래 느리다.",
+                "Layout Inspector에서 재구성 횟수와 건너뛴 횟수를 본다.",
+                "숫자로 비교하려면 Macrobenchmark로 프레임 시간을 잰다."
+              ]
+            }
+          ],
+          java: `// RecyclerView에서 같은 고민을 하던 자리
+class PhotoDiff extends DiffUtil.ItemCallback<Photo> {
+    @Override public boolean areItemsTheSame(Photo a, Photo b) {
+        return a.getId() == b.getId();          // key = { it.id }
+    }
+    @Override public boolean areContentsTheSame(Photo a, Photo b) {
+        return a.equals(b);                      // 인자가 같으면 건너뛰기
+    }
+}`,
+          kotlin: `@Composable
+fun PhotoList(photos: List<Photo>, onClick: (Long) -> Unit) {
+    val listState = rememberLazyListState()
+
+    // 스크롤할 때마다 바뀌는 값에서, 드물게 바뀌는 Boolean만 뽑는다
+    val showTopButton by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 5 }
+    }
+
+    Box {
+        LazyColumn(state = listState) {
+            items(photos, key = { it.id }) { photo ->     // 항목의 정체성
+                PhotoRow(photo, onClick = { onClick(photo.id) })
+            }
+        }
+        if (showTopButton) TopButton(listState)
+    }
+}
+
+@Composable
+fun Parallax(scroll: () -> Int) {                         // 값 대신 람다로 받기
+    Image(
+        painter = painterResource(R.drawable.header),
+        contentDescription = null,
+        modifier = Modifier.offset { IntOffset(0, -scroll() / 2) }   // 배치 단계에서 읽기
+    )
+}`,
+          steps: [
+            "listState는 스크롤할 때마다 바뀜",
+            "derivedStateOf가 조건의 결과가 바뀔 때만 읽는 쪽에 알림",
+            "key 덕분에 항목이 이동해도 같은 항목으로 인식",
+            "PhotoRow는 photo가 같으면 재구성을 건너뜀",
+            "offset 람다 안에서 읽으면 재구성 없이 배치만 다시 수행"
+          ],
+          pitfall: "derivedStateOf는 입력이 결과보다 자주 바뀔 때만 이득이다. 단순히 두 값을 합치는 데 쓰면 비용만 든다. 디버그 빌드의 느린 화면으로 판단하지 않는다. 릴리스 빌드에서 측정한다.",
+          practice: "Layout Inspector의 재구성 횟수로 원인을 찾은 뒤 고친다. 화면이 느릴 때 먼저 볼 것은 목록의 key, 본문에서 하는 정렬과 필터, 스크롤 값을 읽는 위치다.",
+          fill: `@Composable
+fun PhotoList(photos: List<Photo>, onClick: (Long) -> Unit) {
+    val listState = rememberLazyListState()
+
+    val showTopButton by remember {
+        «derivedStateOf» { listState.firstVisibleItemIndex > 5 }
+    }
+
+    Box {
+        LazyColumn(state = listState) {
+            items(photos, key = { it.«id» }) { photo ->
+                PhotoRow(photo, onClick = { onClick(photo.id) })
+            }
+        }
+        if (showTopButton) TopButton(listState)
+    }
+}
+
+@Composable
+fun Parallax(scroll: () -> Int) {
+    Image(
+        painter = painterResource(R.drawable.header),
+        contentDescription = null,
+        modifier = Modifier.offset «{» IntOffset(0, -scroll() / 2) }
+    )
+}`,
+          quiz: [
+            {
+              q: "Modifier.offset(y = scroll.dp) 대신 Modifier.offset { } 람다를 쓰는 이유는?",
+              options: [
+                "재구성 없이 배치 단계에서만 값을 읽어서",
+                "람다를 쓰면 애니메이션이 자동으로 붙어서",
+                "dp를 px로 바꿀 필요가 없어서"
+              ],
+              answer: 0,
+              explain: "람다 버전은 상태를 배치 단계에서 읽는다. 스크롤마다 Composable을 다시 실행하지 않는다."
+            },
+            {
+              q: "derivedStateOf가 맞는 상황은?",
+              options: [
+                "스크롤 위치에서 버튼 표시 여부를 계산할 때",
+                "firstName과 lastName을 이어 붙일 때",
+                "서버에서 목록을 불러올 때"
+              ],
+              answer: 0,
+              explain: "입력(스크롤 위치)은 매우 자주 바뀌고 결과(표시 여부)는 드물게 바뀔 때 재구성 횟수가 줄어든다."
+            },
+            {
+              q: "strong skipping에서 List<Photo> 같은 불안정한 인자는 어떻게 비교되나?",
+              options: [
+                "같은 객체인지(===)로 비교한다",
+                "equals로 요소를 전부 비교한다",
+                "비교하지 않고 항상 재구성한다"
+              ],
+              answer: 0,
+              explain: "불안정한 타입은 참조로 비교한다. 내용이 같아도 매번 새 리스트를 만들어 넘기면 건너뛰지 못한다."
             }
           ]
         }
@@ -523,6 +1166,34 @@ class ProfileViewModel(
           ],
           pitfall: "ViewModel에 Activity/Fragment View 참조를 보관하지 않는다. ViewModel도 프로세스 종료 후 자동으로 모든 데이터를 복원하지 않는다.",
           practice: "카메라 사진 목록 앱에서 항목 loading/success/error 상태를 ViewModel로 관리한다.",
+          fill: `data class ProfileUiState(
+    val isLoading: Boolean = false,
+    val user: User? = null,
+    val errorMessage: String? = null
+)
+
+class ProfileViewModel(
+    private val repository: UserRepository
+) : ViewModel() {
+    private val _uiState = «MutableStateFlow»(ProfileUiState(isLoading = true))
+    val uiState: StateFlow<ProfileUiState> = _uiState.«asStateFlow»()
+
+    init { load() }
+
+    fun load() {
+        «viewModelScope».launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val user = repository.getUser()
+                _uiState.update { it.copy(isLoading = false, user = user) }
+            } catch (e: IOException) {
+                _uiState.update { it.copy(isLoading = false, errorMessage = "네트워크 오류") }
+            } catch (e: «HttpException») {
+                _uiState.update { it.copy(isLoading = false, errorMessage = "서버 오류") }
+            }
+        }
+    }
+}`,
           quiz: [
             {
               q: "UI에서 MutableStateFlow를 직접 바꾸도록 노출하는 것이 좋은가?",
@@ -537,8 +1208,8 @@ class ProfileViewModel(
             {
               q: "ViewModel이 Activity나 View 참조를 필드로 가지면 안 되는 이유는?",
               options: [
-                "ViewModel이 화면 재생성보다 오래 살아서 누수와 파괴된 뷰 접근이 생긴다",
-                "컴파일 오류가 난다",
+                "ViewModel이 화면보다 오래 살아서",
+                "Activity가 ViewModel보다 오래 살아서",
                 "ViewModel은 메인 스레드에서 쓸 수 없다"
               ],
               answer: 0,
@@ -637,6 +1308,17 @@ class FakePhotoRepository : PhotoRepository {
           ],
           pitfall: "모든 프로젝트에 UseCase와 멀티모듈이 필요한 것은 아니다. 복잡성과 테스트 필요성에 맞게 분리한다.",
           practice: "네트워크에서 받은 사진 DTO를 Domain Photo로 변환해 UI에서 사용한다.",
+          fill: `«interface» PhotoRepository {
+    suspend fun list(): List<Photo>
+}
+class GetPhotos(
+    private val repository: PhotoRepository
+) {
+    suspend «operator fun invoke»() = repository.list()
+}
+class FakePhotoRepository : «PhotoRepository» {
+    override suspend fun list(): List<Photo> = emptyList()
+}`,
           quiz: [
             {
               q: "생성자 주입의 장점은?",
@@ -785,6 +1467,40 @@ class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() 
           ],
           pitfall: "isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되는 조합이 생긴다. Retrofit의 HttpException은 IOException의 하위 타입이 아니라서 IOException만 잡으면 404나 500 응답에서 앱이 종료된다. 배타적인 것은 sealed 타입이나 enum 하나로 합친다. 예외 메시지(e.message)를 그대로 사용자에게 보여 주지 않고 사용자용 문구로 바꾼다.",
           practice: "목록 화면은 data class, 로그인이나 결제처럼 단계가 분명한 화면은 sealed 타입이 잘 맞는다. Room Flow가 목록을 공급하고 refresh는 성공과 실패만 알리는 구조가 오프라인 우선 앱의 기본형이다.",
+          fill: `data class PhotoListUiState(
+    val photos: List<Photo> = emptyList(),
+    val isRefreshing: Boolean = false,
+    val userMessage: String? = null
+)
+
+class PhotoRepository(private val api: PhotoApi, private val dao: PhotoDao) {
+    suspend fun refresh(): «Result<Unit>» = try {
+        dao.replaceAll(api.getPhotos().map { it.toEntity() })
+        Result.success(Unit)
+    } catch (e: «CancellationException») {
+        throw e
+    } catch (e: IOException) {
+        Result.failure(e)
+    } catch (e: HttpException) {
+        Result.failure(e)
+    }
+}
+
+class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() {
+    private val _uiState = MutableStateFlow(PhotoListUiState())
+    val uiState = _uiState.asStateFlow()
+
+    fun refresh() = viewModelScope.launch {
+        _uiState.update { it.copy(isRefreshing = true) }
+        val message = repository.refresh().«fold»(
+            onSuccess = { null },
+            onFailure = { "새로고침에 실패했습니다. 연결을 확인하세요." }
+        )
+        _uiState.update { it.copy(isRefreshing = false, userMessage = message) }
+    }
+
+    fun messageShown() = _uiState.update { it.«copy»(userMessage = null) }
+}`,
           quiz: [
             {
               q: "목록을 보여 주면서 동시에 새로고침 인디케이터를 표시하는 화면에 맞는 상태 모델은?",
@@ -799,7 +1515,7 @@ class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() 
             {
               q: "Repository에서 예외를 잡아 Result.failure로 바꿀 때 빠뜨리면 안 되는 것은?",
               options: [
-                "CancellationException은 다시 던지기",
+                "취소 예외를 다시 던지기",
                 "모든 예외를 로그로 출력하기",
                 "finally에서 Result를 반환하기"
               ],
@@ -962,6 +1678,38 @@ object NetworkModule {
           ],
           pitfall: "생명주기 범위 어노테이션은 객체 수명에 영향을 준다. 위 예제는 Hilt 플러그인, Application 설정 및 구현 클래스의 생성자 주입 등이 필요하다.",
           practice: "Repository 구현, API, DB를 ViewModel에 생성자 주입한다.",
+          fill: `«@HiltAndroidApp»
+class App : Application()
+
+«@AndroidEntryPoint»
+class MainActivity : ComponentActivity()
+
+«@HiltViewModel»
+class PhotoViewModel «@Inject constructor»(
+    private val repository: PhotoRepository
+) : ViewModel()
+
+class PhotoRepositoryImpl @Inject constructor(
+    private val api: PhotoApi
+) : PhotoRepository
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+    «@Binds»
+    abstract fun bindRepository(impl: PhotoRepositoryImpl): PhotoRepository
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
+    «@Provides» @Singleton
+    fun providePhotoApi(): PhotoApi = Retrofit.Builder()
+        .baseUrl("https://example.com/")
+        .addConverterFactory(Json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(PhotoApi::class.java)
+}`,
           quiz: [
             {
               q: "@Binds의 대표 용도는?",
@@ -976,9 +1724,9 @@ object NetworkModule {
             {
               q: "Retrofit 인스턴스처럼 생성자에 @Inject를 붙일 수 없는 외부 라이브러리 객체를 제공하는 방법은?",
               options: [
-                "@Module 안의 @Provides 함수",
-                "@Binds",
-                "@HiltViewModel"
+                "@Provides 함수",
+                "@Binds 추상 함수",
+                "@Inject 생성자"
               ],
               answer: 0,
               explain: "@Provides는 객체를 만드는 코드를 직접 쓴다. @Binds는 이미 주입 가능한 구현체를 인터페이스에 연결할 때만 쓴다."
@@ -1103,6 +1851,22 @@ interface PhotoApi {
           ],
           pitfall: "실제 실행에는 Database, Retrofit 인스턴스, 올바른 converter, Gradle 의존성 등이 필요하다. 네트워크 오류, DB migration을 처리한다.",
           practice: "서버 사진 정보를 로컬 DB에 저장하고 Room Flow를 UI로 전달해 오프라인에서도 보여준다.",
+          fill: `«@Entity»
+data class PhotoEntity(
+    «@PrimaryKey» val id: Int,
+    val name: String
+)
+«@Dao»
+interface PhotoDao {
+    @Query("SELECT * FROM PhotoEntity")
+    fun observe(): «Flow<List<PhotoEntity>>»
+    @Insert
+    «suspend» fun insert(photo: PhotoEntity)
+}
+interface PhotoApi {
+    @GET("photos/{id}")
+    suspend fun getPhoto(«@Path»("id") id: Int): PhotoDto
+}`,
           quiz: [
             {
               q: "Room DAO에서 Flow를 반환하면 어떤 용도에 적합한가?",
@@ -1117,8 +1881,8 @@ interface PhotoApi {
             {
               q: "메인 스레드에서 시작한 코루틴이 Room DAO의 suspend fun insert(...)를 호출하면?",
               options: [
-                "Room이 알아서 백그라운드 스레드에서 실행한다",
-                "메인 스레드가 막힌다",
+                "백그라운드 스레드에서 실행된다",
+                "끝날 때까지 메인 스레드가 막힌다",
                 "예외가 발생한다"
               ],
               answer: 0,
@@ -1206,6 +1970,18 @@ class SettingsRepository(private val context: Context) {
           ],
           pitfall: "같은 파일 이름으로 DataStore를 두 번 만들면 예외가 난다. 최상위 확장 프로퍼티 하나로만 접근한다. 관계형 데이터나 큰 목록은 Room에 저장한다. 읽기 중 발생하는 IOException은 data Flow에 catch를 붙여 처리한다.",
           practice: "테마, 온보딩 완료 여부, 마지막으로 선택한 탭 같은 작은 설정에 쓴다. 기존 SharedPreferences 값은 SharedPreferencesMigration으로 옮길 수 있다.",
+          fill: `val Context.dataStore by «preferencesDataStore»(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private val darkKey = «booleanPreferencesKey»("dark")
+
+    val isDark: Flow<Boolean> = context.dataStore.«data»
+        .map { prefs -> prefs[darkKey] ?: false }
+
+    suspend fun setDark(enabled: Boolean) {
+        context.dataStore.«edit» { prefs -> prefs[darkKey] = enabled }
+    }
+}`,
           quiz: [
             {
               q: "DataStore 설정 값을 읽는 대표 API는?",
@@ -1220,8 +1996,8 @@ class SettingsRepository(private val context: Context) {
             {
               q: "SharedPreferences와 비교한 DataStore의 차이는?",
               options: [
-                "읽기는 Flow, 쓰기는 suspend 함수로 제공된다",
-                "동기 API만 제공한다",
+                "읽기는 Flow, 쓰기는 suspend다",
+                "읽기와 쓰기 모두 동기 API다",
                 "관계형 쿼리를 지원한다"
               ],
               answer: 0,
@@ -1385,6 +2161,41 @@ fun enqueueUpload(context: Context, photoId: Long) {
           ],
           pitfall: "NavController를 하위 Composable이나 ViewModel에 넘기지 않는다. 화면은 onPhotoClick 같은 콜백만 받고 이동은 NavHost가 있는 곳에서 한다. route 인자로 큰 객체를 넘기지 말고 ID만 넘긴 뒤 목적지에서 다시 조회한다. WorkManager는 정확한 시각 실행을 보장하지 않는다(정시 알림은 AlarmManager).",
           practice: "사진 업로드, 로그 전송, 주기적 동기화는 WorkManager로, 사용자가 화면에서 기다리는 요청은 viewModelScope의 코루틴으로 처리한다.",
+          fill: `«@Serializable» object PhotoList
+@Serializable data class PhotoDetail(val id: Long)
+
+@Composable
+fun AppNavHost(navController: NavHostController = rememberNavController()) {
+    «NavHost»(navController, startDestination = PhotoList) {
+        composable<PhotoList> {
+            PhotoListScreen(onPhotoClick = { id -> navController.«navigate»(PhotoDetail(id)) })
+        }
+        composable<PhotoDetail> { entry ->
+            val route: PhotoDetail = entry.«toRoute»()
+            PhotoDetailScreen(photoId = route.id, onBack = { navController.popBackStack() })
+        }
+    }
+}
+
+class UploadWorker(context: Context, params: WorkerParameters) :
+    «CoroutineWorker»(context, params) {
+    override suspend fun doWork(): Result = try {
+        upload(inputData.getLong("photoId", -1))
+        Result.success()
+    } catch (e: IOException) {
+        Result.«retry»()
+    }
+}
+
+fun enqueueUpload(context: Context, photoId: Long) {
+    val request = OneTimeWorkRequestBuilder<UploadWorker>()
+        .setInputData(workDataOf("photoId" to photoId))
+        .setConstraints(
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        )
+        .build()
+    WorkManager.getInstance(context).enqueue(request)
+}`,
           quiz: [
             {
               q: "사용자가 앱을 닫아도 완료돼야 하는 사진 업로드에 맞는 것은?",
@@ -1544,6 +2355,28 @@ class GetPhotosTest {
           ],
           pitfall: "runTest는 실제 Dispatcher.IO의 블로킹 작업까지 자동 가상화하지 않는다. 테스트 dispatcher를 주입하고 실행 환경을 맞춘다.",
           practice: "Repository/UseCase/ViewModel 상태 변화, 실패, 취소 케이스를 검증한다.",
+          fill: `class FakePhotoRepository(
+    private val photos: List<Photo> = emptyList()
+) : PhotoRepository {
+    var callCount = 0
+    «override suspend fun» list(): List<Photo> {
+        callCount++
+        return photos
+    }
+}
+
+class GetPhotosTest {
+    «@Test»
+    fun \`저장소의 사진 목록을 그대로 반환한다\`() = «runTest» {
+        val fake = FakePhotoRepository(listOf(Photo(1, "a.jpg")))
+        val getPhotos = GetPhotos(fake)
+
+        val result = getPhotos()
+
+        «assertEquals»(1, result.size)
+        assertEquals(1, fake.callCount)
+    }
+}`,
           quiz: [
             {
               q: "Fake를 생성자 주입하는 주된 이점은?",
@@ -1686,6 +2519,33 @@ class PhotoViewModelTest {
           ],
           pitfall: "코드 안에서 Dispatchers.IO를 직접 쓰면 테스트에서 바꿀 수 없어 가상 시간이 적용되지 않는다. Dispatcher를 생성자로 주입받고(기본값 Dispatchers.IO) 테스트에서는 테스트 디스패처를 넘긴다. 끝나지 않는 StateFlow를 toList()로 수집하면 테스트가 멈춘다. first()나 take(n)을 쓴다.",
           practice: "의존성은 kotlinx-coroutines-test다. ViewModel마다 성공, 실패, 빈 목록 세 가지 상태 전환 테스트부터 작성한다.",
+          fill: `class MainDispatcherRule(
+    val dispatcher: TestDispatcher = StandardTestDispatcher()
+) : TestWatcher() {
+    override fun starting(description: Description) = Dispatchers.«setMain»(dispatcher)
+    override fun finished(description: Description) = Dispatchers.«resetMain»()
+}
+
+class PhotoViewModelTest {
+    «@get:Rule» val mainRule = MainDispatcherRule()
+
+    @Test
+    fun \`load가 성공하면 Success 상태가 된다\`() = runTest {
+        val viewModel = PhotoViewModel(FakePhotoRepository(listOf(Photo(1, "a"))))
+
+        viewModel.load()
+        assertEquals(PhotoUiState.Loading, viewModel.uiState.value)
+        «advanceUntilIdle»()
+
+        assertEquals(PhotoUiState.Success(listOf(Photo(1, "a"))), viewModel.uiState.value)
+    }
+
+    @Test
+    fun \`delay가 있는 Flow도 바로 끝난다\`() = runTest {
+        val flow = flow { emit(1); delay(1_000); emit(2) }
+        assertEquals(listOf(1, 2), flow.toList())
+    }
+}`,
           quiz: [
             {
               q: "runTest 안에서 delay(60_000)을 호출하면 테스트는?",
@@ -1700,9 +2560,9 @@ class PhotoViewModelTest {
             {
               q: "ViewModel 단위 테스트에서 Dispatchers.setMain이 필요한 이유는?",
               options: [
-                "JVM 테스트에는 Android의 Main 루퍼가 없는데 viewModelScope가 Main을 쓰기 때문",
-                "테스트를 병렬로 실행하기 위해",
-                "Room을 사용하기 위해"
+                "JVM에는 Android의 Main 루퍼가 없어서",
+                "여러 테스트를 병렬로 실행하기 위해서",
+                "Room을 메모리 DB로 바꾸기 위해서"
               ],
               answer: 0,
               explain: "Main 디스패처가 없으면 viewModelScope.launch에서 예외가 난다. 테스트용 디스패처로 바꿔 준다."
@@ -1716,6 +2576,174 @@ class PhotoViewModelTest {
               ],
               answer: 0,
               explain: "StandardTestDispatcher는 코루틴을 대기열에 넣기만 한다. 스케줄러를 진행시켜야 실행된다."
+            }
+          ]
+        },
+        {
+          id: "compose-ui-test",
+          title: "Compose UI 테스트",
+          level: "deep",
+          key: "Espresso의 onView(withId())가 onNodeWithText()로 바뀐다. 화면을 뷰 ID가 아니라 사용자에게 보이는 글자와 의미(semantics)로 찾는다.",
+          syntax: `createComposeRule() · setContent { } · onNodeWithText("저장") · performClick() · assertIsDisplayed() · Modifier.testTag("title")`,
+          why: "Compose에는 뷰 객체도 ID도 없다. 대신 화면의 의미를 담은 semantics 트리가 있고, 테스트와 접근성 서비스가 같은 트리를 읽는다. 테스트 규칙이 화면을 띄우고, onNode로 노드를 찾고, perform으로 동작하고, assert로 검증한다. 각 동작 뒤에는 화면이 안정될 때까지 자동으로 기다린다. 상태를 인자로 받는 화면이면 ViewModel 없이 상태만 넣어 테스트할 수 있다.",
+          detail: [
+            { h: "테스트의 구성" },
+            {
+              table: {
+                head: ["단계", "API"],
+                rows: [
+                  ["준비", "`createComposeRule()`, `setContent { }`"],
+                  ["찾기", "`onNodeWithText`, `onNodeWithContentDescription`, `onNodeWithTag`, `onAllNodesWithText`"],
+                  ["동작", "`performClick`, `performTextInput`, `performScrollTo`, `performScrollToIndex`"],
+                  ["검증", "`assertIsDisplayed`, `assertDoesNotExist`, `assertIsEnabled`, `assertTextEquals`"]
+                ]
+              }
+            },
+            {
+              list: [
+                "Activity가 필요하면(문자열 리소스, 화면 전환) `createAndroidComposeRule<MainActivity>()`를 쓴다.",
+                "찾은 노드가 없거나 둘 이상이면 실패한다. 여러 개면 `onAllNodes...`로 찾아 `[0]`으로 고른다."
+              ]
+            },
+            { h: "Espresso와 비교" },
+            {
+              table: {
+                head: ["Espresso", "Compose"],
+                rows: [
+                  ["`onView(withId(R.id.x))`", "`onNodeWithTag(\"x\")`"],
+                  ["`onView(withText(\"저장\"))`", "`onNodeWithText(\"저장\")`"],
+                  ["`perform(click())`", "`performClick()`"],
+                  ["`perform(typeText(\"a\"))`", "`performTextInput(\"a\")`"],
+                  ["`check(matches(isDisplayed()))`", "`assertIsDisplayed()`"],
+                  ["`check(doesNotExist())`", "`assertDoesNotExist()`"],
+                  ["IdlingResource", "대부분 자동. 필요하면 `waitUntil { }`"]
+                ]
+              }
+            },
+            { h: "시간과 코루틴" },
+            {
+              table: {
+                head: ["도구", "용도"],
+                rows: [
+                  ["`waitForIdle()`", "재구성과 애니메이션이 끝날 때까지"],
+                  ["`waitUntil(timeout) { 조건 }`", "조건이 참이 될 때까지. 비동기 결과"],
+                  ["`mainClock.autoAdvance = false`", "애니메이션 중간 상태 검증"],
+                  ["`runOnIdle { }`", "안정된 뒤 UI 스레드에서 값 확인"]
+                ]
+              }
+            },
+            {
+              list: [
+                "Compose 1.11부터 `androidx.compose.ui.test.junit4.v2`의 규칙이 기본이고 이전 것은 지원 중단됐다. v2는 `StandardTestDispatcher`를 쓰므로 시작한 코루틴이 대기열에 들어간다."
+              ]
+            },
+            { h: "찾지 못할 때" },
+            {
+              list: [
+                "`composeRule.onRoot().printToLog(\"TREE\")`로 semantics 트리를 출력해 본다.",
+                "버튼 안의 Text는 버튼과 하나로 합쳐진다. 따로 찾으려면 `useUnmergedTree = true`를 준다."
+              ]
+            },
+            { h: "무엇을 어디서 테스트하나" },
+            {
+              table: {
+                head: ["대상", "종류"],
+                rows: [
+                  ["상태 계산, 오류 처리", "ViewModel 단위 테스트(JVM)"],
+                  ["상태별로 보이는 것, 버튼 활성 여부", "Compose UI 테스트"],
+                  ["DAO 쿼리", "메모리 DB(`Room.inMemoryDatabaseBuilder`)로 계측 테스트"],
+                  ["핵심 흐름 전체", "몇 개만. 느리고 깨지기 쉽다"]
+                ]
+              }
+            }
+          ],
+          java: `// Espresso
+onView(withId(R.id.save)).check(matches(not(isEnabled())));
+onView(withId(R.id.title)).perform(typeText("제목"));
+onView(withId(R.id.save)).perform(click());`,
+          kotlin: `// 테스트 대상: 상태를 인자로 받는 화면
+@Composable
+fun EditScreen(title: String, onTitleChange: (String) -> Unit, onSave: () -> Unit) {
+    Column {
+        TextField(title, onTitleChange, Modifier.testTag("title"))
+        Button(onClick = onSave, enabled = title.isNotBlank()) { Text("저장") }
+    }
+}
+
+// androidTest
+class EditScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+
+    @Test
+    fun enables_save_after_typing() {
+        var saved = false
+        composeRule.setContent {
+            var title by remember { mutableStateOf("") }
+            EditScreen(title, { title = it }, { saved = true })
+        }
+
+        composeRule.onNodeWithText("저장").assertIsNotEnabled()
+        composeRule.onNodeWithTag("title").performTextInput("제목")
+        composeRule.onNodeWithText("저장").assertIsEnabled().performClick()
+
+        composeRule.runOnIdle { assertTrue(saved) }
+    }
+}`,
+          steps: [
+            "createComposeRule이 테스트용 화면을 준비",
+            "setContent로 상태를 가진 작은 껍데기를 만들어 화면을 띄움",
+            "입력 전에는 저장 버튼이 비활성인지 검증",
+            "testTag로 입력란을 찾아 글자를 입력",
+            "활성화된 버튼을 누르고 콜백이 불렸는지 검증"
+          ],
+          pitfall: "testTag만 잔뜩 붙이기보다 보이는 글자나 contentDescription으로 찾는다. 사용자가 못 찾는 화면은 테스트도 못 찾게 된다. Compose 1.11부터는 v2 패키지의 createComposeRule이 기본이고 코루틴이 바로 실행되지 않는다. 직접 시작한 코루틴의 결과는 waitForIdle()이나 waitUntil { } 뒤에 확인한다.",
+          practice: "화면마다 로딩, 빈 목록, 오류, 정상 네 가지 상태를 인자로 넣어 무엇이 보이는지 검증한다. ViewModel의 로직은 JVM 단위 테스트로 따로 검증한다.",
+          fill: `@Composable
+fun EditScreen(title: String, onTitleChange: (String) -> Unit, onSave: () -> Unit) {
+    Column {
+        TextField(title, onTitleChange, Modifier.testTag("title"))
+        Button(onClick = onSave, enabled = title.isNotBlank()) { Text("저장") }
+    }
+}
+
+class EditScreenTest {
+    @get:Rule val composeRule = «createComposeRule»()
+
+    @Test
+    fun enables_save_after_typing() {
+        var saved = false
+        composeRule.«setContent» {
+            var title by remember { mutableStateOf("") }
+            EditScreen(title, { title = it }, { saved = true })
+        }
+
+        composeRule.«onNodeWithText»("저장").«assertIsNotEnabled»()
+        composeRule.«onNodeWithTag»("title").«performTextInput»("제목")
+        composeRule.onNodeWithText("저장").assertIsEnabled().performClick()
+
+        composeRule.runOnIdle { assertTrue(saved) }
+    }
+}`,
+          quiz: [
+            {
+              q: "Compose 테스트에서 화면의 요소를 찾는 기준은?",
+              options: [
+                "semantics 트리의 글자, 설명, 태그",
+                "XML에 선언한 뷰 ID",
+                "Composable 함수의 이름"
+              ],
+              answer: 0,
+              explain: "Compose에는 뷰 ID가 없다. 접근성 서비스가 읽는 것과 같은 semantics 정보로 노드를 찾는다."
+            },
+            {
+              q: "ViewModel 없이 화면만 테스트하기 쉬운 Composable은?",
+              options: [
+                "상태와 콜백을 인자로 받는 것",
+                "안에서 hiltViewModel()을 부르는 것",
+                "전역 object에서 상태를 읽는 것"
+              ],
+              answer: 0,
+              explain: "상태를 끌어올린 화면은 원하는 상태를 인자로 넣기만 하면 된다. 호이스팅의 이득이 테스트에서 드러난다."
             }
           ]
         }

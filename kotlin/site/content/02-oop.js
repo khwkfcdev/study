@@ -101,6 +101,19 @@ fun main() {
           ],
           pitfall: "Kotlin에서는 new 키워드를 사용하지 않는다. 생성자에 val/var가 없으면 자동으로 프로퍼티가 생성되지 않는다.",
           practice: "사용자 설정과 DTO 클래스를 간결하게 선언한다.",
+          fill: `class User(«val» name: String, «var» age: Int) {
+    «init» {
+        require(age >= 0) { "age는 0 이상" }
+    }
+    «constructor»(name: String) : «this»(name, 0)
+}
+
+fun main() {
+    val user = User("Kim", 40)
+    user.age += 1
+    println("\${user.name} \${user.age}")
+    println(User("Lee").age)
+}`,
           quiz: [
             {
               q: "class User(name: String)에서 name은 자동 프로퍼티인가?",
@@ -115,7 +128,7 @@ fun main() {
             {
               q: "class Point(val x: Int, y: Int) 에서 Point(1, 2).y 는?",
               options: [
-                "컴파일 오류: y는 프로퍼티가 아니다",
+                "컴파일 오류",
                 "2",
                 "0"
               ],
@@ -245,6 +258,31 @@ fun main() {
           ],
           pitfall: "setter 내부에서 name = value를 쓰면 setter가 다시 호출되어 재귀 문제가 생길 수 있다. field를 사용한다.",
           practice: "ViewModel 내부의 상태를 외부에서 직접 수정하지 못하도록 캡슐화한다.",
+          fill: `class Counter {
+    var count: Int = 0
+        «private set»
+    val doubled: Int
+        «get()» = count * 2
+    fun increment() { count++ }
+}
+
+class User {
+    var name = ""
+        set(value) {
+            «field» = value.trim()
+        }
+}
+
+fun main() {
+    val counter = Counter()
+    counter.increment()
+    counter.increment()
+    println("\${counter.count} \${counter.doubled}")
+
+    val user = User()
+    user.name = "  Kim  "
+    println("[\${user.name}]")
+}`,
           quiz: [
             {
               q: "set(value) 안에서 field를 사용하는 이유는?",
@@ -359,6 +397,23 @@ label 계산
           ],
           pitfall: "lateinit은 nullable 타입과 기본형에 사용할 수 없고 접근 전 초기화를 보장해야 한다. lazy는 Activity보다 View 수명이 짧은 Fragment 바인딩에는 수명을 고려해야 한다.",
           practice: "Activity에서 onCreate 이후 초기화되는 필드는 lateinit을 고려하되 Fragment View 참조는 onDestroyView에서 해제한다.",
+          fill: `class Screen {
+    «lateinit var» title: String
+    val label: String «by lazy» {
+        println("label 계산")
+        "화면: $title"
+    }
+    internal var debug = false
+    fun isReady() = ::title.«isInitialized»
+}
+
+fun main() {
+    val screen = Screen()
+    println(screen.isReady())
+    screen.title = "Home"
+    println(screen.label)
+    println(screen.label)
+}`,
           quiz: [
             {
               q: "by lazy의 계산 시점은?",
@@ -373,8 +428,8 @@ label 계산
             {
               q: "lateinit var를 초기화하기 전에 읽으면?",
               options: [
-                "UninitializedPropertyAccessException이 발생한다",
-                "null이 반환된다",
+                "실행 중 예외가 발생한다",
+                "타입의 기본값이 반환된다",
                 "컴파일 오류가 난다"
               ],
               answer: 0,
@@ -483,11 +538,36 @@ Inner of A
           ],
           pitfall: "inner class와 객체 식은 바깥 인스턴스를 붙잡는다. Activity 안의 inner 콜백을 오래 사는 객체에 등록하면 누수된다. 메서드가 하나뿐인 인터페이스라면 객체 식보다 람다가 짧다.",
           practice: "RecyclerView의 ViewHolder는 중첩 클래스(바깥 참조 없음)로 두고, Adapter의 상태가 필요하면 생성자로 넘긴다.",
+          fill: `class Outer(private val name: String) {
+    class Nested {
+        fun hello() = "Nested"
+    }
+    «inner class» Inner {
+        fun hello() = "Inner of \${«this@Outer».name}"
+    }
+}
+
+interface ClickListener { fun onClick(id: Int) }
+
+fun main() {
+    println(Outer.Nested().hello())
+    println(Outer("A").Inner().hello())
+
+    var clicks = 0
+    val listener = «object :» ClickListener {
+        override fun onClick(id: Int) {
+            clicks++
+        }
+    }
+    listener.onClick(1)
+    listener.onClick(2)
+    println(clicks)
+}`,
           quiz: [
             {
               q: "Kotlin의 class A { class B } 에서 B는 A 인스턴스를 참조하는가?",
               options: [
-                "아니다. Java의 static 중첩 클래스와 같다",
+                "아니다. Java의 static 중첩과 같다",
                 "그렇다. Java의 내부 클래스와 같다",
                 "inner를 붙여도 참조하지 않는다"
               ],
@@ -611,6 +691,18 @@ false
           ],
           pitfall: "copy는 깊은 복사가 아니라 얕은 복사다. 내부 mutable 객체 참조도 공유될 수 있다.",
           practice: "Compose UI State에 data class와 copy를 적용해 변경 상태를 새 객체로 만든다.",
+          fill: `«data class» User(val id: Int, val name: String)
+
+fun main() {
+    val a = User(1, "Kim")
+    val b = a.«copy»(name = "Lee")
+    val c = User(1, "Kim")
+    println(a)
+    println(a == c)
+    println(a «===» c)
+    val «(id, name)» = b
+    println("$id $name")
+}`,
           quiz: [
             {
               q: "data class의 copy는 기본적으로 깊은 복사인가?",
@@ -631,6 +723,24 @@ false
               ],
               answer: 0,
               explain: "data class가 만드는 equals, hashCode, toString, copy는 주 생성자에 선언된 프로퍼티만 사용한다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "[1, 9]",
+                "[1]",
+                "[9]"
+              ],
+              answer: 0,
+              explain: "copy는 얕은 복사다. x와 y가 같은 MutableList를 가리킨다.",
+              code: `data class P(val a: Int, val tags: MutableList<Int>)
+
+fun main() {
+    val x = P(1, mutableListOf(1))
+    val y = x.copy(a = 2)
+    y.tags.add(9)
+    println(x.tags)
+}`
             }
           ]
         },
@@ -748,6 +858,25 @@ green
           ],
           pitfall: "valueOf는 없는 이름에 IllegalArgumentException을 던진다. 서버 문자열을 바꿀 때는 entries.find { it.name == value } 로 null을 받는다. ordinal을 DB에 저장하면 상수 순서를 바꾸는 순간 데이터가 깨진다. 이름이나 별도 코드 값을 저장한다.",
           practice: "정렬 기준이나 필터 탭처럼 딸린 데이터가 없는 고정 선택지는 enum, 상태마다 다른 데이터를 가지면 sealed 타입을 쓴다.",
+          fill: `«enum class» Level(val label: String) {
+    LOW("낮음"), MID("보통"), HIGH("높음")«;»
+
+    fun isAtLeast(other: Level) = ordinal >= other.ordinal
+}
+
+fun color(level: Level): String = when (level) {
+    Level.LOW -> "green"
+    Level.MID -> "yellow"
+    Level.HIGH -> "red"
+}
+
+fun main() {
+    println(Level.«entries»)
+    println(Level.«valueOf»("MID").label)
+    println(Level.HIGH.isAtLeast(Level.MID))
+    println(color(Level.LOW))
+    println(Level.entries.map { it.name.lowercase() })
+}`,
           quiz: [
             {
               q: "enum 상수 목록 뒤에 함수를 선언할 때 필요한 것은?",
@@ -876,6 +1005,27 @@ Run`,
           ],
           pitfall: "object의 초기화 안전성이 내부 mutable 상태의 동시성까지 보장하지는 않는다. companion 멤버는 JVM static과 동일하지 않을 수 있다.",
           practice: "상수나 팩토리에는 companion을, 의존성은 가능하면 DI로 관리한다.",
+          fill: `«object» Session {
+    var token: String? = null
+}
+
+class User «private constructor»(val name: String) {
+    «companion object» {
+        «const val» MAX_NAME = 10
+        fun create(name: String) = User(name.take(MAX_NAME))
+    }
+}
+
+fun main() {
+    Session.token = "abc"
+    println(Session.token)
+    val user = User.create("KotlinDeveloper")
+    println(user.name)
+    val task = object : Runnable {
+        override fun run() = println("Run")
+    }
+    task.run()
+}`,
           quiz: [
             {
               q: "companion object의 일반 함수가 항상 Java static 메서드인가?",
@@ -1001,13 +1151,31 @@ Loading`,
           ],
           pitfall: "when에 else를 넣으면 새 상태를 추가해도 컴파일러가 알려 주지 않는다. sealed 타입 분기에는 else를 쓰지 않는다. 공통 프로퍼티나 생성자가 필요 없으면 sealed class보다 sealed interface를 쓴다.",
           practice: "로딩, 성공, 실패 상태 각각에 필요한 데이터만 갖게 한다.",
+          fill: `«sealed interface» UiState {
+    «data object» Loading : UiState
+    data class Success(val names: List<String>) : UiState
+    data class Error(val message: String) : UiState
+}
+
+fun label(state: UiState): String = when (state) {
+    UiState.Loading -> "로딩"
+    «is» UiState.Success -> "성공 \${state.names.size}건"
+    is UiState.Error -> "실패: \${state.message}"
+}
+
+fun main() {
+    println(label(UiState.Loading))
+    println(label(UiState.Success(listOf("A", "B"))))
+    println(label(UiState.Error("timeout")))
+    println(UiState.Loading)
+}`,
           quiz: [
             {
               q: "sealed UiState에 새 상태를 추가하고 exhaustive when에서 빠뜨리면?",
               options: [
-                "항상 무시",
+                "새 상태는 조용히 무시된다",
                 "컴파일 오류가 난다",
-                "무조건 NPE"
+                "실행 중 NPE가 난다"
               ],
               answer: 1,
               explain: "모든 경우를 처리해야 하는 when 표현식에서는 누락된 분기를 추가해야 한다."
@@ -1015,8 +1183,8 @@ Loading`,
             {
               q: "sealed 타입을 when으로 분기하면서 else를 넣으면 생기는 문제는?",
               options: [
-                "하위 타입을 추가해도 컴파일러가 누락을 알려 주지 않는다",
-                "컴파일 오류가 난다",
+                "새 타입을 빠뜨려도 알려 주지 않는다",
+                "스마트 캐스트가 되지 않아 오류가 난다",
                 "실행 속도가 크게 느려진다"
               ],
               answer: 0,
@@ -1106,6 +1274,28 @@ UserId(value=U-1)`,
           ],
           pitfall: "value class를 제네릭 인자, nullable 타입, 인터페이스 타입으로 쓰면 박싱되어 객체가 생긴다. Java에서는 value class를 받는 함수의 이름이 바뀌어(맹글링) 호출하기 어렵다. Java와 공유하는 API에는 쓰지 않는다.",
           practice: "Compose의 Color, Dp와 kotlin.time.Duration이 value class다. 직접 쓸 때는 ID, 금액, 단위처럼 원시 타입이 섞이기 쉬운 값에 적용한다.",
+          fill: `@JvmInline
+«value class» UserId(val value: String)
+
+@JvmInline
+value class OrderId(val value: String) {
+    «init» { require(value.startsWith("O-")) { "주문 ID 형식 오류" } }
+}
+
+«typealias» ClickHandler = (UserId) -> Unit
+
+fun cancel(user: UserId, order: OrderId) =
+    "\${user.value}가 \${order.value} 취소"
+
+fun main() {
+    val user = UserId("U-1")
+    val order = OrderId("O-9")
+    println(cancel(user, order))
+
+    val onClick: ClickHandler = { println("clicked \${it.value}") }
+    onClick(user)
+    println(user)
+}`,
           quiz: [
             {
               q: "typealias Name = String 으로 선언한 Name과 String의 관계는?",
@@ -1120,9 +1310,9 @@ UserId(value=U-1)`,
             {
               q: "value class를 쓰는 주된 이유는?",
               options: [
-                "원시 값에 타입 안전성을 주면서 래퍼 객체 할당을 피한다",
+                "할당 비용 없이 타입을 구분한다",
                 "여러 프로퍼티를 묶어 equals를 생성한다",
-                "싱글턴을 만든다"
+                "값을 여러 스레드에서 공유한다"
               ],
               answer: 0,
               explain: "프로퍼티는 하나만 가질 수 있고, 컴파일러가 가능한 곳에서 내부 값으로 대체한다."
@@ -1245,6 +1435,24 @@ fun main() {
           ],
           pitfall: "override 멤버는 기본적으로 다시 override 가능하다. 막으려면 final override를 사용한다. 생성 시 open 멤버 호출은 초기화 순서 때문에 위험하다.",
           practice: "공통 Base 클래스보다는 기능 인터페이스와 조합을 먼저 고려한다.",
+          fill: `«open class» Animal(val name: String) {
+    «open fun» speak() = "..."
+    fun intro() = "$name: \${speak()}"
+}
+
+class Dog(name: String) : «Animal(name)» {
+    override fun speak() = "멍멍"
+}
+
+class Puppy : Animal("강아지") {
+    override fun speak() = «super».speak() + " 낑"
+}
+
+fun main() {
+    val animal: Animal = Dog("바둑이")
+    println(animal.intro())
+    println(Puppy().intro())
+}`,
           quiz: [
             {
               q: "Kotlin class에 open이 없으면 일반적으로 상속 가능한가?",
@@ -1265,6 +1473,26 @@ fun main() {
               ],
               answer: 0,
               explain: "Kotlin은 override를 반드시 쓰게 해서 의도하지 않은 재정의와 오타를 막는다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "null",
+                "b",
+                "컴파일 오류"
+              ],
+              answer: 0,
+              explain: "상위 생성자가 실행될 때 B의 name은 아직 초기화 전이다. 생성자와 init에서 open 멤버를 부르지 않는다.",
+              code: `open class A {
+    init { show() }
+    open fun show() {}
+}
+class B : A() {
+    val name = "b"
+    override fun show() = println(name)
+}
+
+fun main() { B() }`
             }
           ]
         },
@@ -1393,6 +1621,33 @@ TRACK[local] hi`,
           ],
           pitfall: "인터페이스에는 프로퍼티 선언과 getter 구현이 가능하지만 일반 backing field는 없다.",
           practice: "Repository 인터페이스를 데이터 계층 구현과 분리해 테스트에서 Fake를 주입한다.",
+          fill: `interface Logger {
+    fun log(text: String) = println("LOG $text")
+}
+interface Tracker {
+    val tag: String
+    fun log(text: String) = println("TRACK[$tag] $text")
+}
+
+«abstract class» Repository {
+    abstract fun load(): String
+    fun describe() = "repo=\${load()}"
+}
+
+class LocalRepository : «Repository()», Logger, Tracker {
+    override val tag = "local"
+    override fun load() = "local data"
+    override fun log(text: String) {
+        «super<Logger>».log(text)
+        super<Tracker>.log(text)
+    }
+}
+
+fun main() {
+    val repo = LocalRepository()
+    println(repo.describe())
+    repo.log("hi")
+}`,
           quiz: [
             {
               q: "여러 인터페이스의 기본 메서드가 충돌하면?",
@@ -1407,9 +1662,9 @@ TRACK[local] hi`,
             {
               q: "class A : B(), C 에서 B와 C는 각각 무엇인가?",
               options: [
-                "B는 클래스(생성자 호출), C는 인터페이스",
-                "둘 다 인터페이스",
-                "둘 다 클래스"
+                "B는 클래스, C는 인터페이스",
+                "B는 인터페이스, C는 클래스",
+                "B와 C 모두 인터페이스"
               ],
               answer: 0,
               explain: "상위 클래스는 생성자를 호출해야 하므로 괄호가 붙는다. 인터페이스에는 생성자가 없다."
@@ -1502,6 +1757,22 @@ Java 인터페이스도 람다로`,
           ],
           pitfall: "fun 없이 선언한 Kotlin interface에는 람다를 넘길 수 없고 object : Validator { ... } 를 써야 한다. 리스너를 람다로 등록한 뒤 removeListener에 같은 모양의 람다를 다시 넘기면 다른 객체라서 해제되지 않는다. 해제가 필요하면 변수에 담아 둔다.",
           practice: "button.setOnClickListener { viewModel.submit() } 이 대표적인 SAM 변환이다. 새로 만드는 Kotlin 콜백은 onClick: (Item) -> Unit 같은 함수 타입 매개변수로 선언한다.",
+          fill: `«fun interface» Validator {
+    fun check(input: String): Boolean
+}
+
+fun validate(input: String, validator: Validator) =
+    if (validator.check(input)) "OK" else "거부"
+
+fun main() {
+    val notEmpty = «Validator» { it.isNotEmpty() }
+    println(validate("kotlin", notEmpty))
+    println(validate("", notEmpty))
+    println(validate("12345") { «it».length > 8 })
+
+    val task = Runnable { println("Java 인터페이스도 람다로") }
+    task.run()
+}`,
           quiz: [
             {
               q: "Kotlin으로 선언한 interface Callback { fun done() } 을 받는 함수에 람다를 바로 넘기려면?",
@@ -1516,7 +1787,7 @@ Java 인터페이스도 람다로`,
             {
               q: "view.setOnClickListener { } 를 익명 클래스 없이 쓸 수 있는 이유는?",
               options: [
-                "OnClickListener가 추상 메서드 하나뿐인 Java 인터페이스라서 SAM 변환된다",
+                "추상 메서드가 하나뿐인 Java 인터페이스라서",
                 "View가 Kotlin 전용 확장 함수를 제공해서",
                 "람다가 View를 상속해서"
               ],

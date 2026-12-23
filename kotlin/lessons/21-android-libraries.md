@@ -1,4 +1,4 @@
-# 20강. Hilt, Room, Retrofit, DataStore, Navigation
+# 21강. Hilt, Room, Retrofit, DataStore, Navigation
 
 > 의존성 주입, 로컬 DB, 네트워크, 설정 저장, 화면 이동과 백그라운드 작업 라이브러리를 Java 시절 방식과 비교합니다.
 
@@ -11,52 +11,6 @@
 ~~~text
 @HiltViewModel · @Inject constructor · @Module · @Provides · @Binds
 ~~~
-
-### 개념 정리
-
-Hilt는 Android 생명주기와 통합된 DI 프레임워크다. @Inject constructor는 해당 클래스 생성 방법을 Dagger/Hilt에 알린다. @HiltViewModel은 Hilt가 관리하는 ViewModel임을 나타낸다. Module의 @Provides는 생성 함수, @Binds는 인터페이스와 구현의 바인딩을 정의한다.
-
-#### Hilt 어노테이션
-
-| 어노테이션 | 붙는 곳 | 역할 |
-| --- | --- | --- |
-| `@HiltAndroidApp` | Application | 앱 수준 컨테이너를 만든다. 반드시 필요하다 |
-| `@AndroidEntryPoint` | Activity, Fragment, Service, View | 주입을 받을 수 있게 한다 |
-| `@HiltViewModel` | ViewModel | `hiltViewModel()`이나 `by viewModels()`로 만들 수 있게 한다 |
-| `@Inject constructor` | 클래스의 생성자 | 이 생성자로 객체를 만들라고 알린다 |
-| `@Inject lateinit var` | Android 클래스의 필드 | 필드로 주입받는다 |
-| `@Module`, `@InstallIn` | 클래스나 object | 바인딩 정의를 모으고 어느 컴포넌트에 넣을지 정한다 |
-| `@Binds` | abstract 함수 | 인터페이스를 구현체에 연결한다 |
-| `@Provides` | 함수 | 객체를 직접 만들어 제공한다 |
-| `@Singleton` 등 | 클래스, 제공 함수 | 컴포넌트가 사는 동안 하나만 만든다 |
-| `@Qualifier`, `@Named` | 타입 | 같은 타입의 바인딩을 구분한다 |
-| `@ApplicationContext` | 매개변수 | 앱 Context를 주입받는다 |
-
-#### 컴포넌트와 스코프
-
-| 컴포넌트 | 수명 | 스코프 어노테이션 |
-| --- | --- | --- |
-| SingletonComponent | 앱 전체 | `@Singleton` |
-| ActivityRetainedComponent | 회전을 넘어 유지되는 Activity | `@ActivityRetainedScoped` |
-| ViewModelComponent | ViewModel | `@ViewModelScoped` |
-| ActivityComponent | Activity | `@ActivityScoped` |
-| FragmentComponent | Fragment | `@FragmentScoped` |
-
-- 스코프를 붙이지 않으면 요청할 때마다 새 객체를 만든다.
-- `@Singleton`은 공유해야 하는 것에만 붙인다. DB, Retrofit, 메모리 캐시를 가진 Repository가 해당한다.
-
-#### @Binds와 @Provides
-
-| 항목 | `@Binds` | `@Provides` |
-| --- | --- | --- |
-| 선언 | abstract 함수(abstract class나 interface 모듈) | 본문이 있는 함수(object 모듈) |
-| 쓰는 경우 | 내 인터페이스와 내 구현체. 구현체에 `@Inject constructor`가 있다 | Retrofit, Room, OkHttp처럼 빌더로 만드는 객체 |
-
-#### 알아 둘 것
-
-- 빠진 바인딩은 실행이 아니라 컴파일할 때 오류로 나온다.
-- Compose에서는 `hiltViewModel()`로 ViewModel을 얻는다.
-- 단위 테스트에는 Hilt가 필요 없다. 생성자에 Fake를 직접 넘긴다. 계측 테스트에서 모듈을 바꿀 때는 `@TestInstallIn`을 쓴다.
 
 ### Java
 
@@ -111,6 +65,52 @@ object NetworkModule {
 4. PhotoRepositoryImpl의 생성자에 필요한 PhotoApi는 @Provides 함수가 제공
 5. @Singleton이라 PhotoApi는 앱 전체에서 하나만 생성
 
+### 개념 정리
+
+Hilt는 Android 생명주기와 통합된 DI 프레임워크다. @Inject constructor는 해당 클래스 생성 방법을 Dagger/Hilt에 알린다. @HiltViewModel은 Hilt가 관리하는 ViewModel임을 나타낸다. Module의 @Provides는 생성 함수, @Binds는 인터페이스와 구현의 바인딩을 정의한다.
+
+#### Hilt 어노테이션
+
+| 어노테이션 | 붙는 곳 | 역할 |
+| --- | --- | --- |
+| `@HiltAndroidApp` | Application | 앱 수준 컨테이너를 만든다. 반드시 필요하다 |
+| `@AndroidEntryPoint` | Activity, Fragment, Service, View | 주입을 받을 수 있게 한다 |
+| `@HiltViewModel` | ViewModel | `hiltViewModel()`이나 `by viewModels()`로 만들 수 있게 한다 |
+| `@Inject constructor` | 클래스의 생성자 | 이 생성자로 객체를 만들라고 알린다 |
+| `@Inject lateinit var` | Android 클래스의 필드 | 필드로 주입받는다 |
+| `@Module`, `@InstallIn` | 클래스나 object | 바인딩 정의를 모으고 어느 컴포넌트에 넣을지 정한다 |
+| `@Binds` | abstract 함수 | 인터페이스를 구현체에 연결한다 |
+| `@Provides` | 함수 | 객체를 직접 만들어 제공한다 |
+| `@Singleton` 등 | 클래스, 제공 함수 | 컴포넌트가 사는 동안 하나만 만든다 |
+| `@Qualifier`, `@Named` | 타입 | 같은 타입의 바인딩을 구분한다 |
+| `@ApplicationContext` | 매개변수 | 앱 Context를 주입받는다 |
+
+#### 컴포넌트와 스코프
+
+| 컴포넌트 | 수명 | 스코프 어노테이션 |
+| --- | --- | --- |
+| SingletonComponent | 앱 전체 | `@Singleton` |
+| ActivityRetainedComponent | 회전을 넘어 유지되는 Activity | `@ActivityRetainedScoped` |
+| ViewModelComponent | ViewModel | `@ViewModelScoped` |
+| ActivityComponent | Activity | `@ActivityScoped` |
+| FragmentComponent | Fragment | `@FragmentScoped` |
+
+- 스코프를 붙이지 않으면 요청할 때마다 새 객체를 만든다.
+- `@Singleton`은 공유해야 하는 것에만 붙인다. DB, Retrofit, 메모리 캐시를 가진 Repository가 해당한다.
+
+#### @Binds와 @Provides
+
+| 항목 | `@Binds` | `@Provides` |
+| --- | --- | --- |
+| 선언 | abstract 함수(abstract class나 interface 모듈) | 본문이 있는 함수(object 모듈) |
+| 쓰는 경우 | 내 인터페이스와 내 구현체. 구현체에 `@Inject constructor`가 있다 | Retrofit, Room, OkHttp처럼 빌더로 만드는 객체 |
+
+#### 알아 둘 것
+
+- 빠진 바인딩은 실행이 아니라 컴파일할 때 오류로 나온다.
+- Compose에서는 `hiltViewModel()`로 ViewModel을 얻는다.
+- 단위 테스트에는 Hilt가 필요 없다. 생성자에 Fake를 직접 넘긴다. 계측 테스트에서 모듈을 바꿀 때는 `@TestInstallIn`을 쓴다.
+
 ### 주의할 점
 
 생명주기 범위 어노테이션은 객체 수명에 영향을 준다. 위 예제는 Hilt 플러그인, Application 설정 및 구현 클래스의 생성자 주입 등이 필요하다.
@@ -118,6 +118,54 @@ object NetworkModule {
 ### Android 실무에서는
 
 Repository 구현, API, DB를 ViewModel에 생성자 주입한다.
+
+### 직접 써 보기
+
+~~~kotlin
+____
+class App : Application()
+
+____
+class MainActivity : ComponentActivity()
+
+____
+class PhotoViewModel ____(
+    private val repository: PhotoRepository
+) : ViewModel()
+
+class PhotoRepositoryImpl @Inject constructor(
+    private val api: PhotoApi
+) : PhotoRepository
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+    ____
+    abstract fun bindRepository(impl: PhotoRepositoryImpl): PhotoRepository
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
+    ____ @Singleton
+    fun providePhotoApi(): PhotoApi = Retrofit.Builder()
+        .baseUrl("https://example.com/")
+        .addConverterFactory(Json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(PhotoApi::class.java)
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `@HiltAndroidApp`
+2. `@AndroidEntryPoint`
+3. `@HiltViewModel`
+4. `@Inject constructor`
+5. `@Binds`
+6. `@Provides`
+
+</details>
 
 ### 확인 문제
 
@@ -137,13 +185,13 @@ Repository 구현, API, DB를 ViewModel에 생성자 주입한다.
 
 **문제 2.** Retrofit 인스턴스처럼 생성자에 @Inject를 붙일 수 없는 외부 라이브러리 객체를 제공하는 방법은?
 
-- @Module 안의 @Provides 함수
-- @Binds
-- @HiltViewModel
+- @Provides 함수
+- @Binds 추상 함수
+- @Inject 생성자
 
 <details><summary>정답과 해설</summary>
 
-**@Module 안의 @Provides 함수**
+**@Provides 함수**
 
 @Provides는 객체를 만드는 코드를 직접 쓴다. @Binds는 이미 주입 가능한 구현체를 인터페이스에 연결할 때만 쓴다.
 
@@ -156,6 +204,44 @@ Repository 구현, API, DB를 ViewModel에 생성자 주입한다.
 ~~~text
 @Entity · @Dao · @Query · @Insert · @GET · @Path · suspend
 ~~~
+
+### Java
+
+~~~java
+// Java Room DAO / Retrofit 인터페이스
+@Query("SELECT * FROM PhotoEntity")
+LiveData<List<PhotoEntity>> observe();
+@GET("photos/{id}")
+Call<PhotoDto> getPhoto(@Path("id") int id);
+~~~
+
+### Kotlin
+
+~~~kotlin
+@Entity
+data class PhotoEntity(
+    @PrimaryKey val id: Int,
+    val name: String
+)
+@Dao
+interface PhotoDao {
+    @Query("SELECT * FROM PhotoEntity")
+    fun observe(): Flow<List<PhotoEntity>>
+    @Insert
+    suspend fun insert(photo: PhotoEntity)
+}
+interface PhotoApi {
+    @GET("photos/{id}")
+    suspend fun getPhoto(@Path("id") id: Int): PhotoDto
+}
+~~~
+
+### 코드 따라가기
+
+1. Room이 DAO 구현과 쿼리 코드를 생성
+2. 변경된 테이블 데이터를 Flow로 관찰
+3. Retrofit이 annotated interface 기반 요청 생성
+4. Repository에서 DTO/Entity를 Domain Model로 변환
 
 ### 개념 정리
 
@@ -219,44 +305,6 @@ Room은 SQLite 저장소의 타입 안전한 접근 계층을 생성한다. Enti
 
 화면은 Room의 Flow만 관찰한다. 새로고침은 Retrofit으로 받아 Room에 저장할 뿐이다. 저장하면 Flow가 새 목록을 방출하므로 화면이 따로 갱신 코드를 갖지 않는다.
 
-### Java
-
-~~~java
-// Java Room DAO / Retrofit 인터페이스
-@Query("SELECT * FROM PhotoEntity")
-LiveData<List<PhotoEntity>> observe();
-@GET("photos/{id}")
-Call<PhotoDto> getPhoto(@Path("id") int id);
-~~~
-
-### Kotlin
-
-~~~kotlin
-@Entity
-data class PhotoEntity(
-    @PrimaryKey val id: Int,
-    val name: String
-)
-@Dao
-interface PhotoDao {
-    @Query("SELECT * FROM PhotoEntity")
-    fun observe(): Flow<List<PhotoEntity>>
-    @Insert
-    suspend fun insert(photo: PhotoEntity)
-}
-interface PhotoApi {
-    @GET("photos/{id}")
-    suspend fun getPhoto(@Path("id") id: Int): PhotoDto
-}
-~~~
-
-### 코드 따라가기
-
-1. Room이 DAO 구현과 쿼리 코드를 생성
-2. 변경된 테이블 데이터를 Flow로 관찰
-3. Retrofit이 annotated interface 기반 요청 생성
-4. Repository에서 DTO/Entity를 Domain Model로 변환
-
 ### 주의할 점
 
 실제 실행에는 Database, Retrofit 인스턴스, 올바른 converter, Gradle 의존성 등이 필요하다. 네트워크 오류, DB migration을 처리한다.
@@ -264,6 +312,38 @@ interface PhotoApi {
 ### Android 실무에서는
 
 서버 사진 정보를 로컬 DB에 저장하고 Room Flow를 UI로 전달해 오프라인에서도 보여준다.
+
+### 직접 써 보기
+
+~~~kotlin
+____
+data class PhotoEntity(
+    ____ val id: Int,
+    val name: String
+)
+____
+interface PhotoDao {
+    @Query("SELECT * FROM PhotoEntity")
+    fun observe(): ____
+    @Insert
+    ____ fun insert(photo: PhotoEntity)
+}
+interface PhotoApi {
+    @GET("photos/{id}")
+    suspend fun getPhoto(____("id") id: Int): PhotoDto
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `@Entity`
+2. `@PrimaryKey`
+3. `@Dao`
+4. `Flow<List<PhotoEntity>>`
+5. `suspend`
+6. `@Path`
+
+</details>
 
 ### 확인 문제
 
@@ -283,13 +363,13 @@ Room은 관련 테이블 변경에 따른 쿼리 결과를 관찰 가능하게 �
 
 **문제 2.** 메인 스레드에서 시작한 코루틴이 Room DAO의 suspend fun insert(...)를 호출하면?
 
-- Room이 알아서 백그라운드 스레드에서 실행한다
-- 메인 스레드가 막힌다
+- 백그라운드 스레드에서 실행된다
+- 끝날 때까지 메인 스레드가 막힌다
 - 예외가 발생한다
 
 <details><summary>정답과 해설</summary>
 
-**Room이 알아서 백그라운드 스레드에서 실행한다**
+**백그라운드 스레드에서 실행된다**
 
 Room과 Retrofit의 suspend 함수는 메인 스레드에서 호출해도 안전하게 만들어져 있다. withContext(Dispatchers.IO)로 다시 감쌀 필요가 없다.
 
@@ -302,6 +382,40 @@ Room과 Retrofit의 suspend 함수는 메인 스레드에서 호출해도 안전
 ~~~text
 preferencesDataStore(name) · booleanPreferencesKey · edit { } · data: Flow<Preferences>
 ~~~
+
+### Java
+
+~~~java
+// 예전 설정 저장 방식
+SharedPreferences prefs = context.getSharedPreferences(
+    "settings", Context.MODE_PRIVATE);
+prefs.edit().putBoolean("dark", true).apply();
+~~~
+
+### Kotlin
+
+~~~kotlin
+// 파일 최상위에 한 번만 선언
+val Context.dataStore by preferencesDataStore(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private val darkKey = booleanPreferencesKey("dark")
+
+    val isDark: Flow<Boolean> = context.dataStore.data
+        .map { prefs -> prefs[darkKey] ?: false }     // 값이 없으면 기본값
+
+    suspend fun setDark(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[darkKey] = enabled }
+    }
+}
+~~~
+
+### 코드 따라가기
+
+1. Context.dataStore 위임이 앱 전체에서 하나의 DataStore를 제공
+2. 키 객체가 이름과 타입(Boolean)을 함께 가짐
+3. edit가 변경을 디스크에 원자적으로 기록
+4. data Flow가 새 값을 내보내고 map이 Boolean으로 변환
 
 ### 개념 정리
 
@@ -343,40 +457,6 @@ DataStore는 키-값 설정을 파일에 비동기로 저장한다. SharedPrefer
 - 여러 키는 설정 객체 하나로 묶어 내보낸다: `data.map { Settings(dark = it[DARK] ?: false, lang = it[LANG] ?: "ko") }`
 - 값을 동기로 얻으려고 `runBlocking`을 쓰지 않는다. 필요한 값은 화면 상태로 흘려보낸다.
 
-### Java
-
-~~~java
-// 예전 설정 저장 방식
-SharedPreferences prefs = context.getSharedPreferences(
-    "settings", Context.MODE_PRIVATE);
-prefs.edit().putBoolean("dark", true).apply();
-~~~
-
-### Kotlin
-
-~~~kotlin
-// 파일 최상위에 한 번만 선언
-val Context.dataStore by preferencesDataStore(name = "settings")
-
-class SettingsRepository(private val context: Context) {
-    private val darkKey = booleanPreferencesKey("dark")
-
-    val isDark: Flow<Boolean> = context.dataStore.data
-        .map { prefs -> prefs[darkKey] ?: false }     // 값이 없으면 기본값
-
-    suspend fun setDark(enabled: Boolean) {
-        context.dataStore.edit { prefs -> prefs[darkKey] = enabled }
-    }
-}
-~~~
-
-### 코드 따라가기
-
-1. Context.dataStore 위임이 앱 전체에서 하나의 DataStore를 제공
-2. 키 객체가 이름과 타입(Boolean)을 함께 가짐
-3. edit가 변경을 디스크에 원자적으로 기록
-4. data Flow가 새 값을 내보내고 map이 Boolean으로 변환
-
 ### 주의할 점
 
 같은 파일 이름으로 DataStore를 두 번 만들면 예외가 난다. 최상위 확장 프로퍼티 하나로만 접근한다. 관계형 데이터나 큰 목록은 Room에 저장한다. 읽기 중 발생하는 IOException은 data Flow에 catch를 붙여 처리한다.
@@ -384,6 +464,32 @@ class SettingsRepository(private val context: Context) {
 ### Android 실무에서는
 
 테마, 온보딩 완료 여부, 마지막으로 선택한 탭 같은 작은 설정에 쓴다. 기존 SharedPreferences 값은 SharedPreferencesMigration으로 옮길 수 있다.
+
+### 직접 써 보기
+
+~~~kotlin
+val Context.dataStore by ____(name = "settings")
+
+class SettingsRepository(private val context: Context) {
+    private val darkKey = ____("dark")
+
+    val isDark: Flow<Boolean> = context.dataStore.____
+        .map { prefs -> prefs[darkKey] ?: false }
+
+    suspend fun setDark(enabled: Boolean) {
+        context.dataStore.____ { prefs -> prefs[darkKey] = enabled }
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `preferencesDataStore`
+2. `booleanPreferencesKey`
+3. `data`
+4. `edit`
+
+</details>
 
 ### 확인 문제
 
@@ -403,13 +509,13 @@ DataStore의 data Flow를 통해 현재 데이터를 관찰한다.
 
 **문제 2.** SharedPreferences와 비교한 DataStore의 차이는?
 
-- 읽기는 Flow, 쓰기는 suspend 함수로 제공된다
-- 동기 API만 제공한다
+- 읽기는 Flow, 쓰기는 suspend다
+- 읽기와 쓰기 모두 동기 API다
 - 관계형 쿼리를 지원한다
 
 <details><summary>정답과 해설</summary>
 
-**읽기는 Flow, 쓰기는 suspend 함수로 제공된다**
+**읽기는 Flow, 쓰기는 suspend다**
 
 디스크 I/O가 코루틴으로 드러나 메인 스레드를 막지 않고, 값이 바뀌면 Flow가 새 값을 내보낸다.
 
@@ -422,6 +528,69 @@ DataStore의 data Flow를 통해 현재 데이터를 관찰한다.
 ~~~text
 NavHost(navController, startDestination) · composable<Route> { } · navController.navigate(Detail(id)) · CoroutineWorker · OneTimeWorkRequestBuilder · Constraints
 ~~~
+
+### Java
+
+~~~java
+// 화면 이동
+Intent intent = new Intent(this, PhotoDetailActivity.class);
+intent.putExtra("id", id);
+startActivity(intent);
+long id = getIntent().getLongExtra("id", -1);   // 키 문자열과 타입을 양쪽에서 맞춰야 함
+
+// 백그라운드 작업
+startService(new Intent(this, UploadService.class));   // 프로세스가 죽으면 작업이 사라짐
+~~~
+
+### Kotlin
+
+~~~kotlin
+// Navigation (2.8+ 타입 안전 route)
+@Serializable object PhotoList
+@Serializable data class PhotoDetail(val id: Long)
+
+@Composable
+fun AppNavHost(navController: NavHostController = rememberNavController()) {
+    NavHost(navController, startDestination = PhotoList) {
+        composable<PhotoList> {
+            PhotoListScreen(onPhotoClick = { id -> navController.navigate(PhotoDetail(id)) })
+        }
+        composable<PhotoDetail> { entry ->
+            val route: PhotoDetail = entry.toRoute()
+            PhotoDetailScreen(photoId = route.id, onBack = { navController.popBackStack() })
+        }
+    }
+}
+
+// WorkManager
+class UploadWorker(context: Context, params: WorkerParameters) :
+    CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        upload(inputData.getLong("photoId", -1))   // 직접 구현한 suspend 함수
+        Result.success()
+    } catch (e: IOException) {
+        Result.retry()                             // 백오프 후 재시도
+    }
+}
+
+fun enqueueUpload(context: Context, photoId: Long) {
+    val request = OneTimeWorkRequestBuilder<UploadWorker>()
+        .setInputData(workDataOf("photoId" to photoId))
+        .setConstraints(
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        )
+        .build()
+    WorkManager.getInstance(context).enqueue(request)
+}
+~~~
+
+### 코드 따라가기
+
+1. NavHost가 route 타입과 화면을 연결
+2. navigate(PhotoDetail(id))가 인자를 담아 백스택에 추가
+3. toRoute()가 인자를 타입 그대로 복원
+4. enqueue된 작업 요청은 DB에 저장되어 프로세스가 종료돼도 유지
+5. 네트워크가 연결되면 doWork가 실행되고 IOException이면 재시도를 예약
 
 ### 개념 정리
 
@@ -500,47 +669,40 @@ fun AppNav() {
 
 - Worker에 Repository를 주입하려면 `@HiltWorker`와 `@AssistedInject`를 쓴다.
 
-### Java
+### 주의할 점
 
-~~~java
-// 화면 이동
-Intent intent = new Intent(this, PhotoDetailActivity.class);
-intent.putExtra("id", id);
-startActivity(intent);
-long id = getIntent().getLongExtra("id", -1);   // 키 문자열과 타입을 양쪽에서 맞춰야 함
+NavController를 하위 Composable이나 ViewModel에 넘기지 않는다. 화면은 onPhotoClick 같은 콜백만 받고 이동은 NavHost가 있는 곳에서 한다. route 인자로 큰 객체를 넘기지 말고 ID만 넘긴 뒤 목적지에서 다시 조회한다. WorkManager는 정확한 시각 실행을 보장하지 않는다(정시 알림은 AlarmManager).
 
-// 백그라운드 작업
-startService(new Intent(this, UploadService.class));   // 프로세스가 죽으면 작업이 사라짐
-~~~
+### Android 실무에서는
 
-### Kotlin
+사진 업로드, 로그 전송, 주기적 동기화는 WorkManager로, 사용자가 화면에서 기다리는 요청은 viewModelScope의 코루틴으로 처리한다.
+
+### 직접 써 보기
 
 ~~~kotlin
-// Navigation (2.8+ 타입 안전 route)
-@Serializable object PhotoList
+____ object PhotoList
 @Serializable data class PhotoDetail(val id: Long)
 
 @Composable
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(navController, startDestination = PhotoList) {
+    ____(navController, startDestination = PhotoList) {
         composable<PhotoList> {
-            PhotoListScreen(onPhotoClick = { id -> navController.navigate(PhotoDetail(id)) })
+            PhotoListScreen(onPhotoClick = { id -> navController.____(PhotoDetail(id)) })
         }
         composable<PhotoDetail> { entry ->
-            val route: PhotoDetail = entry.toRoute()
+            val route: PhotoDetail = entry.____()
             PhotoDetailScreen(photoId = route.id, onBack = { navController.popBackStack() })
         }
     }
 }
 
-// WorkManager
 class UploadWorker(context: Context, params: WorkerParameters) :
-    CoroutineWorker(context, params) {
+    ____(context, params) {
     override suspend fun doWork(): Result = try {
-        upload(inputData.getLong("photoId", -1))   // 직접 구현한 suspend 함수
+        upload(inputData.getLong("photoId", -1))
         Result.success()
     } catch (e: IOException) {
-        Result.retry()                             // 백오프 후 재시도
+        Result.____()
     }
 }
 
@@ -555,21 +717,16 @@ fun enqueueUpload(context: Context, photoId: Long) {
 }
 ~~~
 
-### 코드 따라가기
+<details><summary>빈칸 정답</summary>
 
-1. NavHost가 route 타입과 화면을 연결
-2. navigate(PhotoDetail(id))가 인자를 담아 백스택에 추가
-3. toRoute()가 인자를 타입 그대로 복원
-4. enqueue된 작업 요청은 DB에 저장되어 프로세스가 종료돼도 유지
-5. 네트워크가 연결되면 doWork가 실행되고 IOException이면 재시도를 예약
+1. `@Serializable`
+2. `NavHost`
+3. `navigate`
+4. `toRoute`
+5. `CoroutineWorker`
+6. `retry`
 
-### 주의할 점
-
-NavController를 하위 Composable이나 ViewModel에 넘기지 않는다. 화면은 onPhotoClick 같은 콜백만 받고 이동은 NavHost가 있는 곳에서 한다. route 인자로 큰 객체를 넘기지 말고 ID만 넘긴 뒤 목적지에서 다시 조회한다. WorkManager는 정확한 시각 실행을 보장하지 않는다(정시 알림은 AlarmManager).
-
-### Android 실무에서는
-
-사진 업로드, 로그 전송, 주기적 동기화는 WorkManager로, 사용자가 화면에서 기다리는 요청은 viewModelScope의 코루틴으로 처리한다.
+</details>
 
 ### 확인 문제
 
