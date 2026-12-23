@@ -1,4 +1,4 @@
-# 17강. Flow, StateFlow, SharedFlow
+# 18강. Flow, StateFlow, SharedFlow
 
 > 시간에 따라 여러 값을 내보내는 Flow를 만들고 변환하고, 화면 상태로 안전하게 연결합니다.
 

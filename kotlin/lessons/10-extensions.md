@@ -286,6 +286,17 @@ var View.visible: Boolean          // View에 이미 있는 isShown 같은 이�
 - 단위 변환: `val Int.dp: Int get() = (this * Resources.getSystem().displayMetrics.density).toInt()`
 - 표시용 값: `val User.displayName: String get() = nickname ?: name`
 
+#### 시간 단위에서 보는 확장 프로퍼티
+
+| 코드 | 의미 |
+| --- | --- |
+| `5.seconds`, `300.milliseconds` | `Duration` 값. `delay(300.milliseconds)`처럼 쓴다 |
+| `duration.inWholeMinutes` | 정수 분으로 변환 |
+| `measureTime { }` | 블록이 걸린 시간 |
+| `java.time.Instant`, `LocalDate` | 시각과 날짜. Java와 같은 클래스를 그대로 쓴다 |
+
+- `5.seconds`는 `import kotlin.time.Duration.Companion.seconds`가 있어야 보인다. 숫자만 쓰는 것보다 단위가 드러나 실수가 적다.
+
 ### 주의할 점
 
 빈 문자열의 lastIndex는 -1이므로 lastChar 접근은 예외가 될 수 있다. 안전한 lastOrNull()을 고려한다.

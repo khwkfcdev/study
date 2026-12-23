@@ -16,6 +16,7 @@
 | `` switch (x) { case 1: ... } `` | `` when (x) { 1 -> ... } `` | when: 값·범위·타입 분기 |
 | `` for (int i = 0; i < n; i++) `` | `` for (i in 0 until n) `` | Range, in, for, step |
 | `` for (T item : list) `` | `` for (item in list) `` | 컬렉션 순회와 forEach |
+| `` switch (x) { case 1: return a; default: return b; } `` | `` return when (x) { 1 -> a; else -> b } `` | when: 값·범위·타입 분기 |
 | `` void f() { } `` | `` fun f() { }  // 반환 타입 Unit `` | fun, 반환 타입과 표현식 본문 |
 | `` 오버로딩 여러 개 `` | `` 기본 인자: fun f(a: Int = 0) `` | 기본 인자, Named Argument, vararg |
 | `` static 유틸 메서드 `` | `` 최상위 함수 / 확장 함수 `` | 최상위 함수, 지역 함수, require와 check |
@@ -50,8 +51,13 @@
 | `` LiveData / MutableLiveData `` | `` StateFlow / MutableStateFlow `` | StateFlow, SharedFlow, 생명주기 |
 | `` SingleLiveEvent `` | `` Channel + receiveAsFlow() / 상태 필드 `` | 일회성 이벤트 다루기 |
 | `` findViewById + setText `` | `` @Composable + State `` | @Composable, remember, mutableStateOf |
+| `` LinearLayout / FrameLayout `` | `` Column, Row / Box `` | 화면 배치: Column, Row, Scaffold와 슬롯 |
+| `` getString(R.string.x) `` | `` stringResource(R.string.x) `` | 화면 배치: Column, Row, Scaffold와 슬롯 |
 | `` RecyclerView + Adapter `` | `` LazyColumn { items(list) { } } `` | 상태 호이스팅, Modifier, LazyColumn |
 | `` onSaveInstanceState `` | `` rememberSaveable `` | rememberSaveable과 Side Effect |
 | `` SharedPreferences `` | `` DataStore `` | DataStore로 설정 저장 |
 | `` startActivity + Intent extra `` | `` navController.navigate(Route(id)) `` | Navigation과 WorkManager |
+| `` @interface Route { String path(); } `` | `` annotation class Route(val path: String) `` | 어노테이션 만들기, 붙이는 위치, @OptIn |
+| `` onRequestPermissionsResult / onActivityResult `` | `` rememberLauncherForActivityResult(...) { } `` | 런타임 권한과 Activity Result |
+| `` Glide.with(v).load(url).into(v) `` | `` AsyncImage(model = url, contentDescription = ...) `` | 테마, Preview, 이미지, 애니메이션 |
 | `` InstantTaskExecutorRule + CountDownLatch `` | `` runTest + MainDispatcherRule `` | 코루틴, Flow, ViewModel 테스트 |

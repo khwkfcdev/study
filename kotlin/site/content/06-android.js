@@ -99,6 +99,29 @@ KA.addPart({
                   ["plugin is no longer required", "AGP 9에 남아 있는 kotlin-android 플러그인"]
                 ]
               }
+            },
+            { h: "릴리스 빌드와 R8" },
+            { p: "R8은 릴리스 빌드에서 쓰지 않는 코드와 리소스를 지우고, 이름을 짧게 바꾼다. AGP 9.2까지는 아래처럼 켠다." },
+            {
+              lang: "kotlin",
+              code: `buildTypes {
+    release {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro"          // 남길 코드를 적는 파일
+        )
+    }
+}`
+            },
+            {
+              list: [
+                "디버그에서는 되는데 릴리스에서만 깨지면 R8부터 의심한다. 리플렉션으로 찾는 클래스가 지워지거나 이름이 바뀐 경우가 많다.",
+                "Gson으로 읽는 클래스처럼 이름이 필요한 것은 `-keep` 규칙으로 남긴다. kotlinx.serialization, Room, Hilt는 필요한 규칙을 라이브러리가 함께 제공한다.",
+                "`proguard-android.txt`는 AGP 9부터 지원하지 않는다. `-optimize`가 붙은 파일을 쓴다.",
+                "출시한 앱의 오류 로그는 이름이 바뀌어 있다. 빌드할 때 나온 `mapping.txt`가 있어야 원래 이름으로 되돌릴 수 있다."
+              ]
             }
           ],
           java: `// 예전 Java 프로젝트의 build.gradle (Groovy)
@@ -556,6 +579,278 @@ fun Counter() {
           ]
         },
         {
+          id: "compose-layout",
+          title: "화면 배치: Column, Row, Scaffold와 슬롯",
+          level: "core",
+          key: "LinearLayout은 Column과 Row, FrameLayout은 Box가 대신한다. 화면의 뼈대는 Scaffold가 잡고, 내용은 @Composable () -> Unit 타입의 람다(슬롯)로 끼워 넣는다.",
+          syntax: "Column(verticalArrangement, horizontalAlignment) { } · Row { } · Box { } · Spacer · Scaffold(topBar = { }) { innerPadding -> } · stringResource(R.string.x) · 16.dp / 14.sp",
+          why: "XML에서는 부모 레이아웃과 속성으로 자리를 정했다. Compose에서는 부모 Composable이 자식을 어떻게 늘어놓을지 정하고, 자식은 Modifier로 크기와 여백을 정한다. TopAppBar의 title처럼 내용이 들어갈 자리는 문자열이 아니라 Composable 람다를 받는다. 이것을 슬롯이라 부른다. 그래서 Compose 코드에는 중괄호가 여러 겹 겹치는데, 각각이 어느 매개변수에 들어가는 내용인지 보면 읽힌다.",
+          detail: [
+            { h: "배치 컨테이너" },
+            {
+              table: {
+                head: ["Composable", "View 시절", "자식 배치"],
+                rows: [
+                  ["`Column`", "세로 LinearLayout", "위에서 아래로"],
+                  ["`Row`", "가로 LinearLayout", "왼쪽에서 오른쪽으로"],
+                  ["`Box`", "FrameLayout", "겹쳐서"],
+                  ["`LazyColumn`, `LazyRow`", "RecyclerView", "보이는 것만"],
+                  ["`LazyVerticalGrid(GridCells.Fixed(2))`", "GridLayoutManager", "격자"],
+                  ["`FlowRow`", "FlexboxLayout", "넘치면 다음 줄로"]
+                ]
+              }
+            },
+            { h: "배치와 정렬" },
+            {
+              table: {
+                head: ["컨테이너", "쌓는 방향(Arrangement)", "반대 방향(Alignment)"],
+                rows: [
+                  ["`Column`", "`verticalArrangement`", "`horizontalAlignment`"],
+                  ["`Row`", "`horizontalArrangement`", "`verticalAlignment`"],
+                  ["`Box`", "–", "`contentAlignment`, 자식의 `Modifier.align`"]
+                ]
+              }
+            },
+            {
+              list: [
+                "Arrangement의 값: `spacedBy(8.dp)`, `Center`, `SpaceBetween`, `Top`, `End`",
+                "남은 공간 나누기: 자식에 `Modifier.weight(1f)`. Column과 Row 안에서만 쓸 수 있다."
+              ]
+            },
+            { h: "자주 쓰는 Material 3 요소" },
+            {
+              table: {
+                head: ["요소", "용도"],
+                rows: [
+                  ["`Surface`", "배경색, 모양, 그림자를 가진 바탕. 글자색도 맞춰 준다"],
+                  ["`Card`", "묶음 하나"],
+                  ["`Button`, `OutlinedButton`, `TextButton`", "강조 정도가 다른 버튼"],
+                  ["`IconButton` + `Icon`", "아이콘 버튼"],
+                  ["`OutlinedTextField`", "입력창"],
+                  ["`AlertDialog`, `ModalBottomSheet`", "대화상자, 아래에서 올라오는 창"],
+                  ["`SnackbarHost`", "잠깐 보이는 안내. Scaffold의 `snackbarHost` 자리에 둔다"],
+                  ["`NavigationBar`", "아래쪽 탭"]
+                ]
+              }
+            },
+            { h: "리소스와 단위" },
+            {
+              table: {
+                head: ["코드", "의미"],
+                rows: [
+                  ["`stringResource(R.string.x, arg)`", "문자열. Composable 안에서만 호출"],
+                  ["`painterResource(R.drawable.x)`", "이미지"],
+                  ["`dimensionResource`, `colorResource`", "크기, 색"],
+                  ["`16.dp`", "크기와 여백"],
+                  ["`14.sp`", "글자 크기. 사용자의 글자 크기 설정을 따른다"],
+                  ["`with(LocalDensity.current) { 16.dp.toPx() }`", "픽셀로 변환"]
+                ]
+              }
+            },
+            {
+              list: [
+                "함수의 매개변수에 붙은 `@StringRes id: Int`, `@DrawableRes id: Int`는 그 종류의 리소스 ID만 받는다는 표시다."
+              ]
+            },
+            { h: "슬롯 타입 읽기" },
+            {
+              table: {
+                head: ["매개변수 타입", "뜻"],
+                rows: [
+                  ["`@Composable () -> Unit`", "아무 화면 내용"],
+                  ["`(@Composable () -> Unit)?`", "없어도 되는 내용"],
+                  ["`@Composable RowScope.() -> Unit`", "Row 안에 놓일 내용. `weight`를 쓸 수 있다"],
+                  ["`@Composable (PaddingValues) -> Unit`", "여백을 받아 그리는 내용(Scaffold의 본문)"],
+                  ["`LazyListScope.() -> Unit`", "화면 내용이 아니라 항목을 등록하는 블록. `item`, `items`를 부른다"]
+                ]
+              }
+            },
+            { h: "꾸밀 때 자주 보이는 이름" },
+            {
+              table: {
+                head: ["코드", "의미"],
+                rows: [
+                  ["`RoundedCornerShape(8.dp)`, `CircleShape`", "모서리 모양. `clip`이나 `shape =`에 준다"],
+                  ["`ContentScale.Crop`, `.Fit`", "이미지를 채워 자르기, 전체가 보이게 맞추기"],
+                  ["`TextAlign.Center`", "글자 정렬"],
+                  ["`maxLines = 1, overflow = TextOverflow.Ellipsis`", "한 줄로 자르고 … 표시"],
+                  ["`style = MaterialTheme.typography.bodyLarge`", "글자 크기와 굵기 묶음(`TextStyle`)"],
+                  ["`ButtonDefaults`, `CardDefaults`, `TopAppBarDefaults`", "요소의 기본 색과 크기. 일부만 바꿀 때 쓴다"],
+                  ["`heightIn(min = 48.dp)`, `widthIn`, `sizeIn`", "최소, 최대 크기"],
+                  ["`fillMaxHeight()`, `wrapContentSize()`", "높이 채우기, 내용 크기에 맞추기"],
+                  ["`BorderStroke(1.dp, color)`", "테두리"],
+                  ["`Brush.verticalGradient(...)`", "그라데이션"],
+                  ["`MutableInteractionSource`", "눌림, 포커스 같은 입력 상태를 관찰할 때"],
+                  ["`FocusRequester`", "코드로 입력창에 포커스 주기"],
+                  ["`LocalInspectionMode.current`", "지금 미리보기 안인지"],
+                  ["`WindowSizeClass`", "화면 폭을 구간으로 나눠 폰과 태블릿 배치를 고를 때"],
+                  ["`rememberLazyListState()`", "목록의 스크롤 위치(`LazyListState`)"]
+                ]
+              }
+            },
+            { h: "화면 끝까지 그리기" },
+            {
+              list: [
+                "`enableEdgeToEdge()`를 부르면 상태 표시줄과 내비게이션 바 뒤까지 그린다. targetSdk 35부터는 기본 동작이다.",
+                "가려지지 않게 하려면 Scaffold의 innerPadding이나 `Modifier.safeDrawingPadding()`, `systemBarsPadding()`, 키보드에는 `imePadding()`을 쓴다."
+              ]
+            }
+          ],
+          java: `// res/layout/activity_profile.xml
+// <LinearLayout android:orientation="vertical" android:padding="16dp">
+//   <com.google.android.material.appbar.MaterialToolbar android:id="@+id/toolbar" />
+//   <TextView android:id="@+id/name" android:layout_gravity="center_horizontal" />
+//   <include layout="@layout/info_row" />
+//   <Space android:layout_height="0dp" android:layout_weight="1" />
+//   <Button android:id="@+id/save" android:layout_width="match_parent" />
+// </LinearLayout>
+
+setContentView(R.layout.activity_profile);
+toolbar.setTitle(getString(R.string.profile));
+toolbar.setNavigationOnClickListener(v -> finish());
+nameView.setText(user.getName());
+saveButton.setOnClickListener(v -> save());`,
+          kotlin: `@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(user: User, onBack: () -> Unit, onSave: () -> Unit) {
+    Scaffold(
+        topBar = {                                        // 슬롯: 위쪽 바
+            TopAppBar(
+                title = { Text(stringResource(R.string.profile)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.back)
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->                                   // 바에 가리지 않을 여백
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(user.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            InfoRow(label = "이메일") { Text(user.email) }
+            Spacer(Modifier.weight(1f))                   // 남은 공간을 차지
+            Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save))
+            }
+        }
+    }
+}
+
+// 내용을 슬롯으로 받는 Composable 만들기
+@Composable
+fun InfoRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        Spacer(Modifier.width(12.dp))
+        content()
+    }
+}`,
+          steps: [
+            "Scaffold가 위쪽 바와 본문의 자리를 나눔",
+            "topBar와 title, navigationIcon에 넘기는 중괄호는 모두 슬롯에 넣을 내용",
+            "innerPadding을 본문에 적용해 바 뒤로 내용이 숨지 않게 함",
+            "Column이 자식 사이를 8dp씩 띄우고 가로 가운데로 정렬",
+            "weight(1f)를 준 Spacer가 남은 높이를 차지해 버튼이 아래로 밀림",
+            "InfoRow는 content 슬롯을 받아 자기 Row 안에서 호출"
+          ],
+          pitfall: "Scaffold의 innerPadding을 쓰지 않으면 첫 줄이 위쪽 바 뒤에 숨는다. Column에 항목이 많아도 저절로 스크롤되지 않는다. verticalScroll을 붙이거나 LazyColumn을 쓴다. Column 안에서는 가로 정렬이 horizontalAlignment, 세로 배치가 verticalArrangement다. Row에서는 반대다.",
+          practice: "Composable은 modifier: Modifier = Modifier를 첫 번째 선택 매개변수로 받아 가장 바깥 요소에 적용하는 것이 관례다. 화면에 보이는 문자열은 stringResource로 꺼내 번역할 수 있게 둔다. Icon에는 contentDescription을 쓰고, 옆에 같은 뜻의 글자가 있으면 null을 준다.",
+          fill: `@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(user: User, onBack: () -> Unit, onSave: () -> Unit) {
+    «Scaffold»(
+        topBar = {
+            TopAppBar(
+                title = { Text(«stringResource»(R.string.profile)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.back)
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(«innerPadding»)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            «horizontalAlignment» = Alignment.CenterHorizontally
+        ) {
+            Text(user.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            InfoRow(label = "이메일") { Text(user.email) }
+            Spacer(Modifier.«weight»(1f))
+            Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save))
+            }
+        }
+    }
+}
+
+@Composable
+fun InfoRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: «@Composable () -> Unit»
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        Spacer(Modifier.width(12.dp))
+        content()
+    }
+}`,
+          quiz: [
+            {
+              q: "Column 안의 자식들을 가로 가운데로 맞추려면?",
+              options: [
+                "horizontalAlignment에 CenterHorizontally",
+                "verticalArrangement에 Center",
+                "각 자식의 Modifier.padding을 똑같이 계산"
+              ],
+              answer: 0,
+              explain: "Column은 세로로 쌓으므로 세로는 Arrangement(간격과 배치), 가로는 Alignment(정렬)가 맡는다."
+            },
+            {
+              q: "content: @Composable () -> Unit 매개변수의 뜻은?",
+              options: [
+                "호출하는 쪽이 넣을 화면 내용을 받는 자리",
+                "화면이 그려진 뒤 한 번 실행할 콜백",
+                "화면을 문자열로 바꿔 돌려주는 함수"
+              ],
+              answer: 0,
+              explain: "슬롯이라 부른다. 받은 쪽은 원하는 위치에서 content()를 호출해 그 내용을 그린다."
+            },
+            {
+              q: "Scaffold가 넘겨주는 innerPadding을 무시하면?",
+              options: [
+                "내용 일부가 위쪽 바에 가려진다",
+                "컴파일 오류가 나서 실행할 수 없다",
+                "위쪽 바가 화면에 나타나지 않는다"
+              ],
+              answer: 0,
+              explain: "innerPadding에는 위아래 바가 차지하는 높이가 들어 있다. 본문의 가장 바깥 요소에 padding으로 적용한다."
+            }
+          ]
+        },
+        {
           id: "hoisting-lazycolumn",
           title: "상태 호이스팅, Modifier, LazyColumn",
           level: "core",
@@ -690,6 +985,218 @@ fun NameList(names: List<String>, onSelect: «(String) -> Unit») {
               ],
               answer: 0,
               explain: "Modifier는 쓴 순서대로 바깥에서 안으로 적용된다. clickable을 먼저 쓰면 그 뒤의 padding까지 클릭 영역에 들어간다."
+            }
+          ]
+        },
+        {
+          id: "compose-ui-tools",
+          title: "테마, Preview, 이미지, 애니메이션",
+          level: "core",
+          key: "색과 글자는 MaterialTheme에서 꺼내 쓰고, 화면은 @Preview로 실행 없이 확인한다. 서버 이미지는 AsyncImage, 나타나고 사라지는 효과는 AnimatedVisibility를 쓴다.",
+          syntax: "MaterialTheme(colorScheme = ...) · @Preview · AsyncImage(model = url, ...) · AnimatedVisibility(visible) { } · animateFloatAsState() · LocalContext.current",
+          why: "XML에서는 테마가 styles.xml에, 미리보기가 레이아웃 편집기에, 애니메이션이 별도 API에 흩어져 있었다. Compose에서는 전부 Composable 함수다. 테마는 content를 감싸는 함수이고, 안쪽에서는 매개변수 없이 MaterialTheme.colorScheme으로 값을 읽는다. 이렇게 위에서 제공하고 아래에서 읽는 장치가 CompositionLocal이다. 애니메이션은 목표 상태만 바꾸면 중간 값을 Compose가 계산한다.",
+          detail: [
+            { h: "MaterialTheme에서 꺼내 쓰는 값" },
+            {
+              table: {
+                head: ["값", "예"],
+                rows: [
+                  ["색", "`MaterialTheme.colorScheme.primary`, `.surface`, `.error`"],
+                  ["글자", "`MaterialTheme.typography.titleMedium`, `.bodyLarge`"],
+                  ["모양", "`MaterialTheme.shapes.medium`"]
+                ]
+              }
+            },
+            {
+              list: [
+                "배경색과 글자색은 짝으로 쓴다. `primary` 위에는 `onPrimary`, `surface` 위에는 `onSurface`다. 그래야 다크 모드에서도 읽힌다.",
+                "Android 12부터는 `dynamicLightColorScheme(context)`로 배경화면 색을 따를 수 있다."
+              ]
+            },
+            { h: "CompositionLocal" },
+            {
+              table: {
+                head: ["항목", "`compositionLocalOf`", "`staticCompositionLocalOf`"],
+                rows: [
+                  ["값이 바뀌면", "읽은 곳만 다시 실행", "제공한 블록 전체가 다시 실행"],
+                  ["알맞은 값", "바뀔 수 있는 값", "거의 안 바뀌는 값(간격, 테마)"]
+                ]
+              }
+            },
+            {
+              list: [
+                "읽을 때는 `LocalContext.current`처럼 `.current`를 쓴다. 자주 쓰는 것은 `LocalContext`, `LocalDensity`, `LocalFocusManager`다.",
+                "어디서 온 값인지 코드에 드러나지 않으므로 화면 데이터나 ViewModel을 넘기는 데 쓰지 않는다. 데이터는 매개변수로 넘긴다."
+              ]
+            },
+            { h: "애니메이션 고르기" },
+            {
+              table: {
+                head: ["하려는 일", "API"],
+                rows: [
+                  ["나타나고 사라짐", "`AnimatedVisibility(visible) { }`"],
+                  ["값 하나를 부드럽게", "`animateFloatAsState`, `animateDpAsState`, `animateColorAsState`"],
+                  ["내용이 늘고 줄 때 크기", "`Modifier.animateContentSize()`"],
+                  ["화면 상태 전환", "`AnimatedContent`, `Crossfade`"],
+                  ["목록 항목의 이동", "`Modifier.animateItem()`(key 필요)"]
+                ]
+              }
+            },
+            {
+              list: [
+                "크기나 투명도, 이동은 `graphicsLayer { }`나 `offset { }`의 람다 안에서 읽는다. 매 프레임 재구성하지 않고 그리기 단계에서만 바뀐다."
+              ]
+            },
+            { h: "@Preview" },
+            {
+              table: {
+                head: ["매개변수", "역할"],
+                rows: [
+                  ["`showBackground = true`", "흰 배경 표시"],
+                  ["`uiMode = Configuration.UI_MODE_NIGHT_YES`", "다크 모드로 보기"],
+                  ["`fontScale = 1.5f`", "큰 글자 설정에서 보기"],
+                  ["`widthDp`, `heightDp`, `device`", "화면 크기 지정"],
+                  ["`@PreviewParameter`", "여러 데이터로 한 번에 보기"]
+                ]
+              }
+            },
+            {
+              list: [
+                "미리보기에서는 ViewModel과 네트워크가 동작하지 않는다. 상태를 매개변수로 받는 Composable로 나눠야 미리보기가 쉽다."
+              ]
+            }
+          ],
+          java: `// 테마: res/values/themes.xml, res/values-night/themes.xml
+// 이미지: Glide
+Glide.with(imageView).load(photo.getUrl()).into(imageView);
+
+// 애니메이션
+imageView.animate().scaleX(1f).scaleY(1f).start();
+
+// 나타나고 사라짐
+TransitionManager.beginDelayedTransition(container);
+description.setVisibility(expanded ? View.VISIBLE : View.GONE);`,
+          kotlin: `@Composable
+fun AppTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit
+) {
+    val colors = if (dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Composable
+fun PhotoCard(photo: Photo) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0.9f,
+        label = "scale"
+    )
+    Card(onClick = { expanded = !expanded }) {
+        AsyncImage(                                  // Coil
+            model = photo.url,
+            contentDescription = photo.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+        )
+        Text(
+            text = photo.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        AnimatedVisibility(visible = expanded) {
+            Text(photo.description)
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)   // 다크 모드도 함께
+@Composable
+private fun PhotoCardPreview() {
+    AppTheme { PhotoCard(Photo("1", "바다", "", "여름 사진")) }
+}`,
+          steps: [
+            "AppTheme이 시스템 설정에 맞는 색 구성을 골라 content를 감쌈",
+            "expanded가 바뀌면 scale의 목표값이 바뀌고 중간 값이 자동으로 계산됨",
+            "AsyncImage가 이미지를 백그라운드에서 받아 표시하고 캐시함",
+            "graphicsLayer 람다 안에서 scale을 읽어 그리기 단계만 다시 실행",
+            "@Preview 두 개가 라이트와 다크 화면을 나란히 보여 줌"
+          ],
+          pitfall: "색을 Color(0xFF...)로 직접 적으면 다크 모드에서 글자가 안 보이는 화면이 생긴다. MaterialTheme.colorScheme에서 꺼낸다. 또 미리보기에 ViewModel을 받는 화면을 그대로 넣으면 그려지지 않는다. 상태와 콜백만 받는 함수로 나눈 뒤 그 함수를 미리보기한다.",
+          practice: "화면마다 라이트와 다크, 큰 글자(fontScale) 미리보기를 붙여 두면 기기 없이도 대부분의 레이아웃 문제를 찾는다. 이미지에는 contentDescription을 쓰고, 장식용이면 null을 명시한다.",
+          fill: `@Composable
+fun AppTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    content: «@Composable () -> Unit»
+) {
+    val colors = if (dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Composable
+fun PhotoCard(photo: Photo) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val scale by «animateFloatAsState»(
+        targetValue = if (expanded) 1f else 0.9f,
+        label = "scale"
+    )
+    Card(onClick = { expanded = !expanded }) {
+        AsyncImage(
+            model = photo.url,
+            contentDescription = photo.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+        )
+        Text(
+            text = photo.title,
+            style = «MaterialTheme».typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        «AnimatedVisibility»(visible = expanded) {
+            Text(photo.description)
+        }
+    }
+}
+
+«@Preview»(showBackground = true)
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PhotoCardPreview() {
+    AppTheme { PhotoCard(Photo("1", "바다", "", "여름 사진")) }
+}`,
+          quiz: [
+            {
+              q: "안쪽 Composable이 매개변수 없이 MaterialTheme.colorScheme을 읽을 수 있는 이유는?",
+              options: [
+                "바깥에서 CompositionLocal로 제공했기 때문에",
+                "모든 색이 전역 상수로 선언되어 있기 때문에",
+                "컴파일러가 매개변수를 자동으로 추가하기 때문에"
+              ],
+              answer: 0,
+              explain: "MaterialTheme이 색, 글자, 모양을 CompositionLocal로 제공하고 안쪽에서는 가장 가까운 값을 읽는다."
+            },
+            {
+              q: "애니메이션 값 scale을 graphicsLayer { } 람다 안에서 읽는 이유는?",
+              options: [
+                "매 프레임 재구성을 피하려고",
+                "애니메이션 시간을 늘리려고",
+                "람다 밖에서는 값을 읽을 수 없어서"
+              ],
+              answer: 0,
+              explain: "람다 안에서 읽으면 그리기 단계만 다시 실행된다. Composable 본문에서 읽으면 프레임마다 재구성된다."
+            },
+            {
+              q: "Modifier.background(Red).padding(16.dp)의 결과는?",
+              options: [
+                "빨간 배경 안쪽에 여백이 생긴다",
+                "빨간 배경 바깥쪽에 여백이 생긴다",
+                "순서와 상관없이 항상 같은 모양이다"
+              ],
+              answer: 0,
+              explain: "Modifier는 앞에서부터 바깥을 감싼다. 배경을 먼저 칠했으므로 여백은 배경 안쪽이다."
             }
           ]
         },
@@ -2218,6 +2725,413 @@ fun enqueueUpload(context: Context, photoId: Long) {
               explain: "route 인자는 작은 식별자용이다. 데이터의 원본은 Repository에 두고 목적지 ViewModel이 ID로 읽는다."
             }
           ]
+        },
+        {
+          id: "permission-result",
+          title: "런타임 권한과 Activity Result",
+          level: "core",
+          key: "카메라 같은 권한은 기능을 쓰는 순간 확인하고 요청한다. 다른 화면이나 앱에서 결과를 받을 때는 onActivityResult 대신 launcher를 등록하고 launch()를 부른다.",
+          syntax: "rememberLauncherForActivityResult(Contract()) { result -> } · registerForActivityResult(...) · launcher.launch(input) · checkSelfPermission()",
+          why: "예전에는 요청 코드(숫자)로 결과를 구분하고 onActivityResult 한곳에서 모두 처리했다. 요청과 처리 코드가 떨어져 있고 숫자가 겹치면 엉뚱한 결과를 받았다. Activity Result API는 무엇을 요청하고 무엇을 받는지를 계약(Contract) 객체로 묶는다. 입력과 결과의 타입이 정해져 있어 잘못 쓰면 컴파일되지 않는다. 권한 요청도 같은 방식이다.",
+          detail: [
+            { h: "자주 쓰는 계약(Contract)" },
+            {
+              table: {
+                head: ["계약", "하는 일", "결과"],
+                rows: [
+                  ["`RequestPermission()`", "권한 하나 요청", "Boolean"],
+                  ["`RequestMultiplePermissions()`", "권한 여러 개 요청", "`Map<String, Boolean>`"],
+                  ["`PickVisualMedia()`", "사진 선택기. 권한이 필요 없다", "`Uri?`"],
+                  ["`TakePicture()`", "카메라 앱으로 촬영해 지정한 Uri에 저장", "Boolean"],
+                  ["`OpenDocument()`", "파일 선택", "`Uri?`"],
+                  ["`StartActivityForResult()`", "임의의 Activity 실행", "`ActivityResult`"]
+                ]
+              }
+            },
+            { h: "권한 요청 순서" },
+            {
+              list: [
+                "매니페스트에 `<uses-permission>`을 선언한다. 빠뜨리면 대화상자 없이 바로 거부된다.",
+                "기능을 쓰려는 순간에 `checkSelfPermission`으로 확인한다. 앱을 켜자마자 묻지 않는다.",
+                "한 번 거부한 사용자에게는 이유를 먼저 설명한다(`shouldShowRequestPermissionRationale`이 true일 때).",
+                "거부해도 나머지 기능은 쓸 수 있게 둔다."
+              ]
+            },
+            { h: "거부의 단계" },
+            {
+              table: {
+                head: ["상태", "shouldShow... 값", "launch()의 결과"],
+                rows: [
+                  ["아직 묻지 않음", "false", "대화상자가 뜬다"],
+                  ["한 번 거부", "true", "대화상자가 뜬다"],
+                  ["두 번 거부(영구 거부)", "false", "대화상자 없이 거부된다"]
+                ]
+              }
+            },
+            {
+              list: [
+                "처음 상태와 영구 거부가 둘 다 false라서 이 값만으로는 구분할 수 없다. 결과 콜백에서 거부된 뒤 다시 확인한다.",
+                "카메라, 마이크, 위치는 \"이번만 허용\"이 있다. 다음에 다시 없어질 수 있으므로 쓸 때마다 확인한다."
+              ]
+            },
+            { h: "권한이 필요 없는 방법부터" },
+            {
+              table: {
+                head: ["하려는 일", "권한 없이"],
+                rows: [
+                  ["사진 고르기", "`PickVisualMedia`"],
+                  ["카메라 앱으로 한 장 찍기", "`TakePicture`(앱이 CAMERA를 선언하지 않은 경우)"],
+                  ["연락처 하나 고르기", "`PickContact`"],
+                  ["전화번호 눌러 주기", "`ACTION_DIAL` Intent"]
+                ]
+              }
+            },
+            { h: "launcher 규칙" },
+            {
+              list: [
+                "`registerForActivityResult`는 Activity나 Fragment가 시작되기 전에, 보통 프로퍼티로 등록한다. 버튼을 누를 때 등록하면 예외가 난다.",
+                "Compose에서는 `rememberLauncherForActivityResult`를 쓰고, `launch()`는 클릭 같은 이벤트에서 부른다. 구성 중에 바로 부르지 않는다."
+              ]
+            }
+          ],
+          java: `private static final int REQ_CAMERA = 100;
+
+void onCameraClick() {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED) {
+        openCamera();
+    } else {
+        ActivityCompat.requestPermissions(this,
+            new String[]{ Manifest.permission.CAMERA }, REQ_CAMERA);
+    }
+}
+
+@Override
+public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+    super.onRequestPermissionsResult(code, perms, results);
+    if (code == REQ_CAMERA && results.length > 0
+            && results[0] == PackageManager.PERMISSION_GRANTED) openCamera();
+}`,
+          kotlin: `@Composable
+fun CameraButton(onOpenCamera: () -> Unit, onDenied: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var showReason by rememberSaveable { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->                                   // 사용자가 고른 결과
+        if (granted) onOpenCamera() else onDenied()
+    }
+
+    Button(onClick = {
+        val permission = Manifest.permission.CAMERA
+        when {
+            ContextCompat.checkSelfPermission(context, permission) ==
+                PackageManager.PERMISSION_GRANTED -> onOpenCamera()
+            activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) ->
+                showReason = true                    // 한 번 거부했다면 이유부터 설명
+            else -> launcher.launch(permission)
+        }
+    }) { Text("촬영") }
+
+    if (showReason) {
+        ReasonDialog(
+            onConfirm = {
+                showReason = false
+                launcher.launch(Manifest.permission.CAMERA)
+            },
+            onDismiss = { showReason = false }
+        )
+    }
+}`,
+          steps: [
+            "launcher에 계약과 결과를 받을 람다를 등록",
+            "클릭하면 먼저 이미 허용됐는지 확인",
+            "한 번 거부한 적이 있으면 이유를 설명하는 대화상자를 먼저 표시",
+            "그 밖에는 launch()가 시스템 권한 대화상자를 띄움",
+            "결과가 Boolean으로 돌아와 카메라를 열거나 거부 처리를 함"
+          ],
+          pitfall: "매니페스트에 uses-permission을 선언하지 않으면 대화상자가 뜨지 않고 바로 거부된다. 두 번 거부한 뒤에도 대화상자가 뜨지 않는다. 그때는 launch()를 반복하지 말고 기능을 쓸 수 없는 이유를 화면에 보여 준다.",
+          practice: "권한이 정말 필요한지부터 본다. 사진을 고르는 기능은 PickVisualMedia로 권한 없이 만들 수 있다. 허용 여부를 저장해 두지 말고 기능을 쓸 때마다 확인한다. 사용자가 설정에서 언제든 끌 수 있다.",
+          fill: `@Composable
+fun CameraButton(onOpenCamera: () -> Unit, onDenied: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var showReason by rememberSaveable { mutableStateOf(false) }
+
+    val launcher = «rememberLauncherForActivityResult»(
+        ActivityResultContracts.«RequestPermission»()
+    ) { granted ->
+        if (granted) onOpenCamera() else onDenied()
+    }
+
+    Button(onClick = {
+        val permission = Manifest.permission.CAMERA
+        when {
+            ContextCompat.«checkSelfPermission»(context, permission) ==
+                PackageManager.PERMISSION_GRANTED -> onOpenCamera()
+            activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) ->
+                showReason = true
+            else -> launcher.«launch»(permission)
+        }
+    }) { Text("촬영") }
+
+    if (showReason) {
+        ReasonDialog(
+            onConfirm = {
+                showReason = false
+                launcher.launch(Manifest.permission.CAMERA)
+            },
+            onDismiss = { showReason = false }
+        )
+    }
+}`,
+          quiz: [
+            {
+              q: "launch()를 불렀는데 대화상자 없이 바로 거부 결과가 왔다. 가능한 원인은?",
+              options: [
+                "매니페스트 선언 누락이나 영구 거부",
+                "람다의 결과 타입을 잘못 적은 것",
+                "권한이 이미 허용된 것"
+              ],
+              answer: 0,
+              explain: "선언하지 않은 권한은 요청할 수 없고, 두 번 거부한 권한은 시스템이 더 묻지 않는다. 이미 허용됐다면 true가 돌아온다."
+            },
+            {
+              q: "갤러리에서 사진 한 장을 고르는 기능에 필요한 권한은?",
+              options: [
+                "사진 선택기를 쓰면 필요 없다",
+                "READ_MEDIA_IMAGES 권한이 반드시 필요하다",
+                "CAMERA 권한이 반드시 필요하다"
+              ],
+              answer: 0,
+              explain: "PickVisualMedia 계약은 사용자가 고른 사진에만 접근을 준다. 저장소 전체를 읽는 권한을 요청하지 않아도 된다."
+            },
+            {
+              q: "registerForActivityResult를 버튼 클릭 안에서 호출하면?",
+              options: [
+                "등록 시점이 늦어 예외가 난다",
+                "클릭할 때마다 정상 동작한다",
+                "결과가 두 번씩 전달된다"
+              ],
+              answer: 0,
+              explain: "Activity가 시작되기 전에 등록해야 한다. 보통 프로퍼티로 선언하고 클릭에서는 launch()만 부른다."
+            }
+          ]
+        },
+        {
+          id: "paging",
+          title: "Paging 3: 목록을 나눠 불러오기",
+          level: "deep",
+          key: "PagingSource가 한 페이지를 불러오는 방법을, Pager가 그것을 Flow로 만드는 일을 맡는다. 화면은 collectAsLazyPagingItems로 받아 LazyColumn에 그리기만 한다.",
+          syntax: "PagingSource<Key, Value> · Pager(PagingConfig(pageSize)) { source } · .flow.cachedIn(viewModelScope) · collectAsLazyPagingItems()",
+          why: "스크롤이 끝에 닿았는지 감지해 다음 페이지를 부르는 코드를 직접 쓰면 중복 요청, 실패한 페이지 재시도, 새로고침과의 충돌을 모두 처리해야 한다. Paging 라이브러리는 이 부분을 맡고, 개발자는 페이지 하나를 가져오는 함수만 작성한다. 로딩과 오류 상태도 함께 나와 화면에서 바로 쓸 수 있다.",
+          detail: [
+            { h: "구성 요소" },
+            {
+              table: {
+                head: ["이름", "계층", "하는 일"],
+                rows: [
+                  ["`PagingSource`", "Repository", "한 페이지를 불러오는 방법"],
+                  ["`PagingConfig`", "ViewModel/Repository", "페이지 크기, 미리 불러올 거리"],
+                  ["`Pager`", "ViewModel/Repository", "위 둘로 `Flow<PagingData>`를 만든다"],
+                  ["`PagingData`", "전달", "불러온 항목들의 묶음"],
+                  ["`LazyPagingItems`", "화면", "LazyColumn에서 읽는 형태"],
+                  ["`RemoteMediator`", "Repository", "서버에서 받아 Room에 저장하며 페이징"]
+                ]
+              }
+            },
+            { h: "PagingConfig" },
+            {
+              table: {
+                head: ["옵션", "의미", "기본값"],
+                rows: [
+                  ["`pageSize`", "한 번에 불러올 개수", "필수"],
+                  ["`initialLoadSize`", "처음에 불러올 개수", "pageSize의 3배"],
+                  ["`prefetchDistance`", "끝에서 몇 개 남았을 때 미리 부를지", "pageSize"],
+                  ["`enablePlaceholders`", "아직 없는 항목을 null로 채울지", "true"]
+                ]
+              }
+            },
+            {
+              list: [
+                "페이지 번호 방식의 API에서는 `initialLoadSize`를 pageSize와 같게 둔다. 기본값이면 첫 요청만 3배 크기가 되어 2페이지에서 같은 항목이 다시 나온다."
+              ]
+            },
+            { h: "화면의 상태" },
+            {
+              table: {
+                head: ["위치", "의미"],
+                rows: [
+                  ["`items.loadState.refresh`", "처음 불러오기와 새로고침"],
+                  ["`items.loadState.append`", "아래로 더 불러오기"],
+                  ["`items.loadState.prepend`", "위로 더 불러오기"]
+                ]
+              }
+            },
+            {
+              list: [
+                "값은 `LoadState.Loading`, `LoadState.Error`, `LoadState.NotLoading` 중 하나다. 첫 로딩은 화면 전체에, append 로딩은 목록 맨 아래에 보여 준다.",
+                "`items.retry()`는 실패한 요청만 다시 하고, `items.refresh()`는 처음부터 다시 불러온다."
+              ]
+            },
+            { h: "데이터 출처별 선택" },
+            {
+              table: {
+                head: ["출처", "방법"],
+                rows: [
+                  ["서버만", "PagingSource를 직접 작성"],
+                  ["Room만", "DAO가 `PagingSource<Int, T>`를 반환하게 선언. Room이 구현"],
+                  ["서버 + Room 캐시", "Room의 PagingSource와 `RemoteMediator`"]
+                ]
+              }
+            },
+            { h: "쓸지 말지" },
+            {
+              list: [
+                "전체가 수백 개 이하이면 Paging 없이 `List`와 LazyColumn으로 충분하다. LazyColumn은 보이는 것만 그린다.",
+                "PagingData는 UiState의 필드로 넣지 않고 따로 둔 Flow로 노출한다."
+              ]
+            }
+          ],
+          java: `recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+    @Override
+    public void onScrolled(RecyclerView rv, int dx, int dy) {
+        LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
+        boolean nearEnd = lm.findLastVisibleItemPosition() >= adapter.getItemCount() - 5;
+        if (nearEnd && !loading && !finished) {      // 상태를 직접 관리
+            loading = true;
+            api.list(++page, 20).enqueue(callback);  // 실패하면 page도 되돌려야 한다
+        }
+    }
+});`,
+          kotlin: `class PhotoPagingSource(private val api: PhotoApi) : PagingSource<Int, Photo>() {
+
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Photo> {
+        val page = params.key ?: 1                   // 첫 요청은 key가 null
+        return try {
+            val photos = api.list(page, params.loadSize)
+            LoadResult.Page(
+                data = photos,
+                prevKey = if (page == 1) null else page - 1,
+                nextKey = if (photos.isEmpty()) null else page + 1   // null이면 끝
+            )
+        } catch (e: IOException) {
+            LoadResult.Error(e)
+        } catch (e: HttpException) {
+            LoadResult.Error(e)
+        }
+    }
+
+    // 새로고침할 때 지금 보던 위치의 페이지부터 다시 불러온다
+    override fun getRefreshKey(state: PagingState<Int, Photo>): Int? {
+        val position = state.anchorPosition ?: return null
+        val page = state.closestPageToPosition(position) ?: return null
+        return page.prevKey?.plus(1) ?: page.nextKey?.minus(1)
+    }
+}
+
+class PhotoViewModel(private val api: PhotoApi) : ViewModel() {
+    val photos: Flow<PagingData<Photo>> =
+        Pager(PagingConfig(pageSize = 20, initialLoadSize = 20)) { PhotoPagingSource(api) }
+            .flow
+            .cachedIn(viewModelScope)                // 화면 회전 뒤에도 유지
+}
+
+@Composable
+fun PhotoList(viewModel: PhotoViewModel) {
+    val photos = viewModel.photos.collectAsLazyPagingItems()
+    LazyColumn {
+        items(count = photos.itemCount, key = photos.itemKey { it.id }) { index ->
+            photos[index]?.let { PhotoRow(it) }      // 읽는 순간 다음 페이지를 준비
+        }
+        when (photos.loadState.append) {
+            is LoadState.Loading -> item { CircularProgressIndicator() }
+            is LoadState.Error -> item { RetryButton(onClick = { photos.retry() }) }
+            else -> Unit
+        }
+    }
+}`,
+          steps: [
+            "load가 key로 받은 페이지를 불러와 LoadResult로 반환",
+            "nextKey가 null이면 마지막 페이지로 판단",
+            "Pager가 PagingSource를 Flow<PagingData>로 바꿈",
+            "cachedIn이 불러온 페이지를 ViewModel 범위에 보관",
+            "LazyColumn이 항목을 읽으면 끝에 가까워질 때 다음 load가 자동 실행",
+            "append 상태로 목록 아래의 로딩과 재시도 표시"
+          ],
+          pitfall: "PagingSource는 한 번 무효화되면 다시 쓸 수 없다. Pager의 람다에서 매번 새로 만들고, 같은 인스턴스를 돌려주지 않는다. cachedIn을 빠뜨리면 화면을 돌릴 때마다 처음부터 다시 불러온다.",
+          practice: "Room에 저장된 목록은 DAO가 PagingSource<Int, Photo>를 반환하도록 선언하면 구현이 만들어진다. 수백 개 이하의 목록에는 Paging을 쓰지 않는다. 코드가 늘어나는 만큼 얻는 것이 없다.",
+          fill: `class PhotoPagingSource(private val api: PhotoApi) : «PagingSource»<Int, Photo>() {
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Photo> {
+        val page = params.key ?: 1
+        «return try» {
+            val photos = api.list(page, params.loadSize)
+            LoadResult.«Page»(
+                data = photos,
+                prevKey = if (page == 1) null else page - 1,
+                nextKey = if (photos.isEmpty()) null else page + 1
+            )
+        } catch (e: IOException) {
+            LoadResult.Error(e)
+        } catch (e: HttpException) {
+            LoadResult.Error(e)
+        }
+    }
+
+    override fun getRefreshKey(state: PagingState<Int, Photo>): Int? {
+        val position = state.anchorPosition ?: return null
+        val page = state.closestPageToPosition(position) ?: return null
+        return page.prevKey?.plus(1) ?: page.nextKey?.minus(1)
+    }
+}
+
+class PhotoViewModel(private val api: PhotoApi) : ViewModel() {
+    val photos: Flow<PagingData<Photo>> =
+        Pager(PagingConfig(pageSize = 20, initialLoadSize = 20)) { PhotoPagingSource(api) }
+            .flow
+            .«cachedIn»(viewModelScope)
+}
+
+@Composable
+fun PhotoList(viewModel: PhotoViewModel) {
+    val photos = viewModel.photos.«collectAsLazyPagingItems»()
+    LazyColumn {
+        items(count = photos.itemCount, key = photos.itemKey { it.id }) { index ->
+            photos[index]?.let { PhotoRow(it) }
+        }
+        when (photos.loadState.append) {
+            is LoadState.Loading -> item { CircularProgressIndicator() }
+            is LoadState.Error -> item { RetryButton(onClick = { photos.retry() }) }
+            else -> Unit
+        }
+    }
+}`,
+          quiz: [
+            {
+              q: "load가 nextKey = null을 반환하면?",
+              options: [
+                "더 불러올 페이지가 없다고 본다",
+                "같은 페이지를 다시 요청한다",
+                "오류로 처리해 재시도 버튼을 띄운다"
+              ],
+              answer: 0,
+              explain: "nextKey는 다음 요청에 쓸 key다. null은 목록의 끝을 뜻한다."
+            },
+            {
+              q: "페이지 번호 방식의 API에서 initialLoadSize를 pageSize와 같게 두는 이유는?",
+              options: [
+                "첫 요청만 커지면 항목이 겹치기 때문에",
+                "두 값이 다르면 컴파일되지 않기 때문에",
+                "첫 화면을 더 느리게 불러오려고"
+              ],
+              answer: 0,
+              explain: "기본값은 pageSize의 3배다. 1페이지를 60개로 받은 뒤 2페이지를 20개로 요청하면 21~40번째 항목이 다시 나온다."
+            }
+          ]
         }
       ],
       project: {
@@ -2653,6 +3567,20 @@ class PhotoViewModelTest {
                   ["상태별로 보이는 것, 버튼 활성 여부", "Compose UI 테스트"],
                   ["DAO 쿼리", "메모리 DB(`Room.inMemoryDatabaseBuilder`)로 계측 테스트"],
                   ["핵심 흐름 전체", "몇 개만. 느리고 깨지기 쉽다"]
+                ]
+              }
+            },
+            { h: "테스트 파일의 머리 부분 읽기" },
+            {
+              table: {
+                head: ["코드", "의미"],
+                rows: [
+                  ["`@RunWith(AndroidJUnit4::class)`", "Android 환경이 필요한 테스트"],
+                  ["`@RunWith(RobolectricTestRunner::class)`", "기기 없이 JVM에서 Android를 흉내 내어 실행"],
+                  ["`@HiltAndroidTest` + `HiltAndroidRule(this)`", "테스트에서 Hilt 주입 사용. `hiltRule.inject()`로 채운다"],
+                  ["`@get:Rule(order = 0)`", "규칙이 여럿일 때 적용 순서"],
+                  ["`@Before`, `@After`", "테스트마다 앞뒤로 실행"],
+                  ["`assertThat(x).isEqualTo(y)`", "Truth 라이브러리의 검증 문장"]
                 ]
               }
             }

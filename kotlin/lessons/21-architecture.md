@@ -1,4 +1,4 @@
-# 20강. MVVM, UDF, 상태 설계
+# 21강. MVVM, UDF, 상태 설계
 
 > ViewModel, Repository, UiState가 어떻게 연결되는지와 오류를 화면 상태로 바꾸는 방법을 다룹니다.
 

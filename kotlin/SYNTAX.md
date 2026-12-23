@@ -648,6 +648,8 @@ companion object { const val MAX = 10 }
 annotation class Experimental
 ~~~
 
+자세히: 어노테이션 만들기, 붙이는 위치, @OptIn
+
 ## 66. get() / set(value)
 
 프로퍼티의 접근자를 직접 정의한다. 읽을 때 get, 대입할 때 set이 실행된다.
@@ -688,7 +690,17 @@ when (x) { 0 -> "영"; in 1..9 -> "한 자리"; else -> "기타" }
 
 자세히: when: 값·범위·타입 분기
 
-## 70. for
+## 70. return when / return if
+
+when이나 if가 고른 값을 그대로 반환한다. 둘 다 값을 내는 식이라 return, =, 함수 인자 자리에 올 수 있다. return try도 같다.
+
+~~~kotlin
+return when (code) { 200 -> "성공"; else -> "기타" }
+~~~
+
+자세히: when: 값·범위·타입 분기
+
+## 71. for
 
 범위, 컬렉션처럼 iterator()가 있는 것을 순회한다. Java의 for (초기화; 조건; 증감) 형태는 없다.
 
@@ -698,7 +710,7 @@ for (i in 1..3) println(i)
 
 자세히: Range, in, for, step
 
-## 71. while / do-while
+## 72. while / do-while
 
 조건이 참인 동안 반복한다. do-while은 본문을 먼저 한 번 실행하며, 본문에서 선언한 변수를 조건에 쓸 수 있다.
 
@@ -708,7 +720,7 @@ do { val line = next() } while (line != null)
 
 자세히: while, break, continue, Label
 
-## 72. break / continue
+## 73. break / continue
 
 break는 반복문을 끝내고 continue는 다음 회차로 넘어간다. 라벨을 붙이면 바깥 반복문을 가리킨다.
 
@@ -718,7 +730,7 @@ if (n < 0) continue
 
 자세히: while, break, continue, Label
 
-## 73. try / catch / finally
+## 74. try / catch / finally
 
 예외를 처리한다. try는 식이라서 값을 낸다. finally의 마지막 값은 결과가 되지 않는다.
 
@@ -728,7 +740,7 @@ val n = try { s.toInt() } catch (e: NumberFormatException) { 0 }
 
 자세히: try Expression, catch, finally, throw
 
-## 74. throw
+## 75. throw
 
 예외를 던진다. 식이고 타입이 Nothing이라 ?: 오른쪽에 쓸 수 있다.
 
@@ -738,7 +750,7 @@ val u = find(id) ?: throw NotFoundException()
 
 자세히: try Expression, catch, finally, throw
 
-## 75. null
+## 76. null
 
 값이 없음을 나타낸다. 타입에 ?가 붙은 곳에만 넣을 수 있다.
 
@@ -748,7 +760,27 @@ val name: String? = null
 
 자세히: Nullable 타입과 Safe Call
 
-## 76. package / import
+## 77. @Composable () -> Unit
+
+화면 내용을 담은 람다의 타입. 이 타입의 매개변수를 슬롯이라 부르고, 호출하는 쪽이 넣은 내용을 원하는 자리에서 그린다.
+
+~~~kotlin
+fun Card(content: @Composable () -> Unit)
+~~~
+
+자세히: 화면 배치: Column, Row, Scaffold와 슬롯
+
+## 78. and / or / xor / shl / shr
+
+비트 연산을 하는 infix 함수. Java의 &, |, ^, <<, >>에 해당한다. 조건을 잇는 &&, ||와 다르다.
+
+~~~kotlin
+val bit = flags and 0x01
+~~~
+
+자세히: 숫자 타입과 변환
+
+## 79. package / import
 
 package는 파일이 속한 패키지, import는 가져올 이름이다. 함수도 가져올 수 있고 as로 이름을 바꾼다. import static은 없다.
 
@@ -758,7 +790,7 @@ import com.api.User as ApiUser
 
 자세히: 최상위 함수, 지역 함수, require와 check
 
-## 77. infix
+## 80. infix
 
 점과 괄호 없이 a f b 형태로 부를 수 있게 하는 함수 제한자. 인자가 하나인 멤버나 확장 함수에만 붙인다.
 
@@ -768,7 +800,7 @@ infix fun Int.pow(n: Int): Int
 
 자세히: 오버로딩, Nothing, 중위 호출
 
-## 78. tailrec
+## 81. tailrec
 
 자기 호출이 마지막 동작인 재귀 함수를 반복문으로 바꿔 스택이 쌓이지 않게 한다.
 
@@ -778,7 +810,7 @@ tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
 
 자세히: fun, 반환 타입과 표현식 본문
 
-## 79. noinline / crossinline
+## 82. noinline / crossinline
 
 inline 함수의 람다 매개변수에 붙인다. noinline은 그 람다만 인라인하지 않고, crossinline은 람다 안의 비지역 return을 막는다.
 
@@ -788,7 +820,7 @@ inline fun post(crossinline f: () -> Unit)
 
 자세히: inline, noinline, crossinline
 
-## 80. out / in (제네릭)
+## 83. out / in (제네릭)
 
 out T는 T를 내보내기만 하는 생산자, in T는 받기만 하는 소비자다. Java의 ? extends T, ? super T에 해당한다.
 
@@ -798,7 +830,7 @@ interface Source<out T> { fun next(): T }
 
 자세히: out, in, star projection
 
-## 81. as (이름 바꾸기)
+## 84. as (이름 바꾸기)
 
 import 뒤의 as는 타입 변환이 아니라 별칭이다. 이름이 겹치는 두 클래스를 함께 쓸 때 쓴다.
 
@@ -808,7 +840,7 @@ import java.util.Date as JavaDate
 
 자세히: value class와 typealias
 
-## 82. @file: / @field: / @get:
+## 85. @file: / @field: / @get:
 
 어노테이션을 붙일 정확한 위치를 지정한다. 프로퍼티 하나가 필드, getter, setter, 생성자 매개변수로 나뉘기 때문에 필요하다.
 
@@ -816,7 +848,9 @@ import java.util.Date as JavaDate
 @field:NotNull val name: String
 ~~~
 
-## 83. context(...)
+자세히: 어노테이션 만들기, 붙이는 위치, @OptIn
+
+## 86. context(...)
 
 호출하는 쪽의 문맥에 있어야 하는 값을 선언하는 컨텍스트 매개변수. 매번 인자로 넘기지 않아도 컴파일러가 찾아 준다.
 
@@ -824,7 +858,9 @@ import java.util.Date as JavaDate
 context(log: Logger) fun save() { log.info("저장") }
 ~~~
 
-## 84. (val a, val b) / [a, b]
+자세히: 컨텍스트 매개변수: context(...)
+
+## 87. (val a, val b) / [a, b]
 
 Kotlin 2.5의 구조 분해. 소괄호 안에 val을 쓰면 프로퍼티 이름으로, 대괄호는 위치로 꺼낸다. val (a, b)는 기본 설정에서 위치 기준이다.
 
@@ -832,7 +868,9 @@ Kotlin 2.5의 구조 분해. 소괄호 안에 val을 쓰면 프로퍼티 이름�
 (val name, val mail = email) = user
 ~~~
 
-## 85. expect / actual
+자세히: 이름 기반 구조 분해와 반환값 검사 (Kotlin 2.5)
+
+## 88. expect / actual
 
 Kotlin Multiplatform에서 공통 코드가 요구하는 선언(expect)과 플랫폼별 구현(actual)을 짝짓는다. Android 전용 코드에는 나오지 않는다.
 
@@ -840,7 +878,7 @@ Kotlin Multiplatform에서 공통 코드가 요구하는 선언(expect)과 플�
 expect fun platformName(): String
 ~~~
 
-## 86. external
+## 89. external
 
 구현이 Kotlin 밖에 있다는 표시. JVM에서는 JNI로 연결한 C/C++ 함수로, Java의 native에 해당한다.
 
@@ -848,7 +886,7 @@ expect fun platformName(): String
 external fun decode(data: ByteArray): Int
 ~~~
 
-## 87. dynamic
+## 90. dynamic
 
 타입 검사를 하지 않는 타입. Kotlin/JS에서만 쓸 수 있고 Android(JVM)에서는 컴파일되지 않는다.
 

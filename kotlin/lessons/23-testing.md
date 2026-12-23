@@ -1,4 +1,4 @@
-# 22강. 테스트
+# 23강. 테스트
 
 > Fake를 주입하는 단위 테스트와 코루틴, Flow, ViewModel을 가상 시간으로 검증하는 방법을 다룹니다.
 
@@ -499,6 +499,17 @@ Compose에는 뷰 객체도 ID도 없다. 대신 화면의 의미를 담은 sema
 | 상태별로 보이는 것, 버튼 활성 여부 | Compose UI 테스트 |
 | DAO 쿼리 | 메모리 DB(`Room.inMemoryDatabaseBuilder`)로 계측 테스트 |
 | 핵심 흐름 전체 | 몇 개만. 느리고 깨지기 쉽다 |
+
+#### 테스트 파일의 머리 부분 읽기
+
+| 코드 | 의미 |
+| --- | --- |
+| `@RunWith(AndroidJUnit4::class)` | Android 환경이 필요한 테스트 |
+| `@RunWith(RobolectricTestRunner::class)` | 기기 없이 JVM에서 Android를 흉내 내어 실행 |
+| `@HiltAndroidTest` + `HiltAndroidRule(this)` | 테스트에서 Hilt 주입 사용. `hiltRule.inject()`로 채운다 |
+| `@get:Rule(order = 0)` | 규칙이 여럿일 때 적용 순서 |
+| `@Before`, `@After` | 테스트마다 앞뒤로 실행 |
+| `assertThat(x).isEqualTo(y)` | Truth 라이브러리의 검증 문장 |
 
 ### 주의할 점
 

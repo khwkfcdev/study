@@ -1297,6 +1297,23 @@ var View.visible: Boolean          // View에 이미 있는 isShown 같은 이�
                 "단위 변환: `val Int.dp: Int get() = (this * Resources.getSystem().displayMetrics.density).toInt()`",
                 "표시용 값: `val User.displayName: String get() = nickname ?: name`"
               ]
+            },
+            { h: "시간 단위에서 보는 확장 프로퍼티" },
+            {
+              table: {
+                head: ["코드", "의미"],
+                rows: [
+                  ["`5.seconds`, `300.milliseconds`", "`Duration` 값. `delay(300.milliseconds)`처럼 쓴다"],
+                  ["`duration.inWholeMinutes`", "정수 분으로 변환"],
+                  ["`measureTime { }`", "블록이 걸린 시간"],
+                  ["`java.time.Instant`, `LocalDate`", "시각과 날짜. Java와 같은 클래스를 그대로 쓴다"]
+                ]
+              }
+            },
+            {
+              list: [
+                "`5.seconds`는 `import kotlin.time.Duration.Companion.seconds`가 있어야 보인다. 숫자만 쓰는 것보다 단위가 드러나 실수가 적다."
+              ]
             }
           ],
           java: `static char lastChar(String s) {
@@ -1966,6 +1983,259 @@ name?.let {
     println(it)
     null
 } ?: println("없음")`
+            }
+          ]
+        },
+        {
+          id: "reading-patterns",
+          title: "실무 코드 읽기: 자주 나오는 모양",
+          level: "core",
+          runnable: true,
+          key: "실제 코드는 return when, ?: return, private val _x, internal, 함수 끝의 람다처럼 정해진 모양이 되풀이된다. 모양과 뜻을 묶어 두면 처음 보는 파일도 위에서 아래로 읽힌다.",
+          syntax: "return when { } · return if (a) b else c · val x = y ?: return · private val _x / val x get() · fun f() = apply { } · internal class",
+          why: "문법을 하나씩 알아도 실제 파일에서 막히는 것은 여러 문법이 한 줄에 겹치기 때문이다. Kotlin 코드에는 관용적인 모양이 많고 대부분 Java의 여러 줄을 줄인 것이다. 읽을 때는 세 가지를 먼저 찾는다. 무엇을 돌려주는지(return이나 =), null이면 어디로 가는지(?:), 람다가 누구의 것인지(it, this, 이름)이다.",
+          detail: [
+            { h: "값을 돌려주는 모양" },
+            {
+              table: {
+                head: ["코드", "읽는 법"],
+                rows: [
+                  ["`return when (x) { A -> 1; else -> 2 }`", "고른 분기의 값을 반환"],
+                  ["`return if (ok) a else b`", "둘 중 하나를 반환"],
+                  ["`return try { f() } catch (e: IOException) { null }`", "성공하면 f()의 값, 실패하면 null을 반환"],
+                  ["`fun f() = when (x) { }`", "위와 같다. return을 줄인 형태"],
+                  ["`return items.map { }.also { log(it) }`", "also는 거쳐 갈 뿐, map의 결과를 반환"],
+                  ["`return when (val r = load()) { is Ok -> r.data; ... }`", "결과를 r에 담고 그 종류로 분기한 값을 반환"],
+                  ["`return with(x) { a + b }`", "x의 멤버로 계산한 마지막 값을 반환"]
+                ]
+              }
+            },
+            { h: "null을 다루는 모양" },
+            {
+              table: {
+                head: ["코드", "읽는 법"],
+                rows: [
+                  ["`val x = y ?: return`", "y가 null이면 함수를 끝낸다"],
+                  ["`val x = y ?: throw E()`", "null이면 예외"],
+                  ["`val x = y ?: run { log(); 0 }`", "null이면 블록을 실행하고 그 값을 쓴다"],
+                  ["`x?.let { f(it) }`", "null이 아닐 때만 f 실행"],
+                  ["`x?.takeIf { it > 0 } ?: 1`", "조건에 안 맞거나 null이면 1"],
+                  ["`list.orEmpty()`, `s.isNullOrBlank()`", "null을 빈 값처럼 취급"],
+                  ["`if (x == true)`", "`Boolean?`에서 null을 false처럼 취급"]
+                ]
+              }
+            },
+            { h: "클래스에서 보이는 모양" },
+            {
+              table: {
+                head: ["코드", "읽는 법"],
+                rows: [
+                  ["`private val _ui = MutableStateFlow(...)` / `val ui = _ui.asStateFlow()`", "안에서만 바꾸고 밖에는 읽기 전용"],
+                  ["`var count = 0; private set`", "읽기는 공개, 바꾸기는 비공개"],
+                  ["`val isEmpty get() = size == 0`", "저장하지 않고 읽을 때마다 계산"],
+                  ["`class A(private val repo: Repo) : B()`", "repo를 필드로 갖고 B를 상속"],
+                  ["`class A @Inject constructor(...)`", "어노테이션을 붙이려고 constructor를 드러낸 주 생성자"],
+                  ["`private val x by lazy { }`", "처음 쓸 때 한 번 계산"],
+                  ["`val vm: MyViewModel by viewModels()`", "생성을 viewModels에 위임"],
+                  ["`internal class`, `internal fun`", "같은 모듈에서만 쓰는 구현"],
+                  ["`internal object`, `internal val`", "모듈 안에서 함께 쓰는 싱글턴과 값"],
+                  ["`abstract val id: String`", "하위 클래스가 반드시 정해야 하는 프로퍼티"],
+                  ["`@VisibleForTesting internal fun`", "테스트 때문에 열어 둔 함수. 앱 코드에서는 부르지 않는다"],
+                  ["`private object Keys { }`", "상수를 묶어 둔 파일 안의 싱글턴"],
+                  ["`object : Listener { override ... }`", "익명 클래스"]
+                ]
+              }
+            },
+            { h: "람다가 보이는 모양" },
+            {
+              table: {
+                head: ["코드", "읽는 법"],
+                rows: [
+                  ["`f(a) { ... }`", "마지막 인자가 람다. 괄호 밖으로 뺀 것"],
+                  ["`f { ... }`", "인자가 람다 하나뿐"],
+                  ["`f(onOk = { }, onFail = { })`", "이름을 붙여 넘긴 람다 두 개"],
+                  ["`{ _, value -> }`", "첫 인자는 쓰지 않음"],
+                  ["`{ (key, value) -> }`", "인자 하나를 둘로 분해"],
+                  ["`list.map(User::name)`", "`{ it.name }`과 같다"],
+                  ["`viewModel::save`", "save 함수를 값으로 넘김"],
+                  ["`block: Builder.() -> Unit`", "블록 안에서 this가 Builder"],
+                  ["`return@launch`", "launch의 람다만 끝낸다"]
+                ]
+              }
+            },
+            { h: "그 밖의 관용구" },
+            {
+              table: {
+                head: ["코드", "읽는 법"],
+                rows: [
+                  ["`_state.update { it.copy(loading = true) }`", "지금 값에서 loading만 바꾼 새 값으로 교체"],
+                  ["`a = b.also { b = a }`", "두 변수의 값 교환"],
+                  ["`TODO(\"이유\")`", "아직 구현 안 함. 실행하면 예외"],
+                  ["`@Suppress(\"DEPRECATION\")`", "그 경고를 알고도 숨김"],
+                  ["`10_000`", "10000. 밑줄은 읽기 쉽게 끊은 것"],
+                  ["`check(x)`, `require(x)`", "거짓이면 예외. require는 인자, check는 상태 검사"],
+                  ["`flags and MASK`, `a or b`, `x shl 2`", "비트 연산. Java의 `&`, `|`, `<<`"]
+                ]
+              }
+            },
+            { h: "한 줄이 길 때 읽는 순서" },
+            {
+              list: [
+                "맨 앞의 `val x =`나 `return`으로 결과가 어디로 가는지 본다.",
+                "점으로 이어진 호출은 줄마다 타입이 어떻게 바뀌는지 따라간다. IDE의 인레이 힌트가 보여 준다.",
+                "맨 끝의 `?:`는 앞 전체가 null일 때의 값이다."
+              ]
+            }
+          ],
+          java: `class OrderRepository {
+    private final List<Order> orders = new ArrayList<>();
+
+    List<Order> getOrders() { return Collections.unmodifiableList(orders); }
+
+    OrderRepository add(Order order) {
+        orders.add(order);
+        return this;
+    }
+}
+
+static int discount(Order order) {
+    String coupon = order.getCoupon();
+    if (coupon == null) return 0;
+    if (coupon.startsWith("P")) return order.getPrice() * 10 / 100;
+    if (coupon.equals("FREE")) return order.getPrice();
+    return 0;
+}
+
+static String label(Order order) {
+    if (order == null) return "주문 없음";
+    return "#" + order.getId() + " " + (order.getPrice() - discount(order)) + "원";
+}`,
+          kotlin: `internal data class Order(val id: Int, val price: Int, val coupon: String? = null)
+
+internal class OrderRepository {
+    private val _orders = mutableListOf<Order>()
+    val orders: List<Order> get() = _orders            // 밖에서는 읽기만
+
+    fun add(order: Order) = apply { _orders += order } // 자신을 돌려줘 이어 부르기
+
+    fun find(id: Int): Order? = _orders.firstOrNull { it.id == id }
+}
+
+private fun discount(order: Order): Int {
+    val coupon = order.coupon ?: return 0              // 없으면 여기서 끝
+    return when {                                      // 대상 없는 when
+        coupon.startsWith("P") -> order.price * 10 / 100
+        coupon == "FREE" -> order.price
+        else -> 0
+    }
+}
+
+internal fun label(order: Order?): String {
+    return if (order == null) "주문 없음"
+    else with(order) { "#$id \${price - discount(this)}원" }
+}
+
+fun main() {
+    val repo = OrderRepository()
+        .add(Order(1, 10_000, "P10"))
+        .add(Order(2, 5_000))
+    println(label(repo.find(1)))
+    println(label(repo.find(9)))
+    repo.orders
+        .filterNot { it.coupon.isNullOrEmpty() }
+        .also { println("쿠폰 사용 \${it.size}건") }      // 중간 확인
+        .forEach { (id) -> println("주문 $id") }
+}`,
+          output: `#1 9000원
+주문 없음
+쿠폰 사용 1건
+주문 1`,
+          steps: [
+            "_orders는 안에서만 바꾸고 orders는 읽기 전용 타입으로 공개",
+            "add는 apply로 자신을 돌려줘 점으로 이어 부를 수 있음",
+            "?: return 0이 쿠폰이 없는 경우를 먼저 끝냄",
+            "return when은 처음 맞는 조건의 값을 반환",
+            "with(order) 안에서는 id와 price를 바로 읽고 this가 order를 가리킴",
+            "also로 중간 결과를 출력한 뒤 같은 목록을 계속 처리"
+          ],
+          pitfall: "읽을 때 가장 자주 틀리는 것은 돌려주는 값이다. apply와 also가 끝에 있으면 원래 객체, let과 run과 with가 끝에 있으면 람다의 마지막 식이 결과다. 값이 이상하면 IDE의 타입 힌트로 중간 타입부터 확인한다.",
+          practice: "처음 보는 파일은 공개된 함수의 이름과 반환 타입만 먼저 훑고, 그다음 private 함수를 본다. ViewModel이라면 uiState의 타입, Repository라면 반환 타입이 Flow인지 suspend인지를 먼저 본다.",
+          fill: `internal data class Order(val id: Int, val price: Int, val coupon: String? = null)
+
+«internal» class OrderRepository {
+    private val _orders = mutableListOf<Order>()
+    val orders: List<Order> get() = _orders
+
+    fun add(order: Order) = apply { _orders += order }
+
+    fun find(id: Int): Order? = _orders.firstOrNull { it.id == id }
+}
+
+private fun discount(order: Order): Int {
+    val coupon = order.coupon «?: return» 0
+    «return when» {
+        coupon.startsWith("P") -> order.price * 10 / 100
+        coupon == "FREE" -> order.price
+        else -> 0
+    }
+}
+
+internal fun label(order: Order?): String {
+    return if (order == null) "주문 없음"
+    else «with»(order) { "#$id \${price - discount(this)}원" }
+}
+
+fun main() {
+    val repo = OrderRepository()
+        .add(Order(1, 10_000, "P10"))
+        .add(Order(2, 5_000))
+    println(label(repo.find(1)))
+    println(label(repo.find(9)))
+    repo.orders
+        .filterNot { it.coupon.isNullOrEmpty() }
+        «.also» { println("쿠폰 사용 \${it.size}건") }
+        .forEach { (id) -> println("주문 $id") }
+}`,
+          quiz: [
+            {
+              q: "return when { ... } 에서 when 뒤에 괄호가 없다. 분기는 어떻게 고르나?",
+              options: [
+                "위에서부터 처음 true인 조건",
+                "마지막으로 true인 조건",
+                "true인 조건을 모두 실행한 뒤 마지막 값"
+              ],
+              answer: 0,
+              explain: "대상이 없는 when은 if-else if 체인과 같다. 처음 맞는 분기 하나만 실행하고 그 값이 반환된다."
+            },
+            {
+              q: "출력은?",
+              options: [
+                "-1 길이 3",
+                "길이 -1 길이 3",
+                "-1 길이 kotlin.Unit"
+              ],
+              answer: 0,
+              explain: "null이면 ?: return -1에서 함수가 끝나 also까지 가지 않는다. also는 원래 값 3을 그대로 돌려준다.",
+              code: `fun size(s: String?): Int {
+    val text = s ?: return -1
+    return text.length.also { print("길이 ") }
+}
+
+fun main() {
+    print(size(null))
+    print(" ")
+    print(size("abc"))
+}`
+            },
+            {
+              q: "private val _state = MutableStateFlow(0) 옆에 val state = _state.asStateFlow()가 있다. 이유는?",
+              options: [
+                "밖에서 값을 바꾸지 못하게 하려고",
+                "두 곳에 나눠 저장해 안전하게 백업하려고",
+                "이름이 밑줄로 시작하면 더 빨라서"
+              ],
+              answer: 0,
+              explain: "바꿀 수 있는 쪽은 private으로 숨기고 읽기 전용 타입만 공개한다. 밑줄은 짝이 되는 비공개 프로퍼티라는 이름 규칙이다."
             }
           ]
         }

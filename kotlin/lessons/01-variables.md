@@ -284,6 +284,11 @@ Kotlin은 정적 타입 언어다. Int, Long 등은 객체처럼 메서드를 �
 - 박싱된 값을 `===`로 비교하면 같은 숫자라도 false가 나올 수 있다. 숫자는 항상 `==`로 비교한다.
 - 배열도 구분된다. `IntArray`는 `int[]`, `Array<Int>`는 `Integer[]`다.
 
+#### 난수
+
+- `(1..6).random()`은 범위에서, `list.random()`은 목록에서 하나를 고른다. `Random.nextInt(10)`은 0 이상 10 미만이다.
+- 테스트에서는 `Random(42)`처럼 시드를 고정하면 매번 같은 값이 나온다.
+
 ### 주의할 점
 
 toInt()는 유효하지 않은 문자열에서 NumberFormatException을 던진다. 큰 숫자의 축소 변환에도 주의한다.
@@ -472,6 +477,11 @@ fun main() {
 
 - `split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex("\\s+"))`를 쓴다. 또 Java는 끝의 빈 문자열을 버리지만 Kotlin은 남긴다. `"a,b,,".split(",")`의 결과는 4개다.
 - String은 불변이다. `s[0] = 'x'`는 안 된다.
+
+#### 콘솔에서 읽기
+
+- `readln()`은 한 줄을 읽고 입력이 끝났으면 예외를 던진다. `readlnOrNull()`은 그때 null을 준다. 알고리즘 문제에서 Scanner 대신 쓴다.
+- 숫자 여러 개는 `val (a, b) = readln().split(" ").map { it.toInt() }`로 읽는다.
 
 ### 주의할 점
 

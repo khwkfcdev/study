@@ -190,6 +190,13 @@ println(a)`
                 "박싱된 값을 `===`로 비교하면 같은 숫자라도 false가 나올 수 있다. 숫자는 항상 `==`로 비교한다.",
                 "배열도 구분된다. `IntArray`는 `int[]`, `Array<Int>`는 `Integer[]`다."
               ]
+            },
+            { h: "난수" },
+            {
+              list: [
+                "`(1..6).random()`은 범위에서, `list.random()`은 목록에서 하나를 고른다. `Random.nextInt(10)`은 0 이상 10 미만이다.",
+                "테스트에서는 `Random(42)`처럼 시드를 고정하면 매번 같은 값이 나온다."
+              ]
             }
           ],
           java: `int count = 10;
@@ -353,6 +360,13 @@ A 65 true
               list: [
                 "`split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex(\"\\\\s+\"))`를 쓴다. 또 Java는 끝의 빈 문자열을 버리지만 Kotlin은 남긴다. `\"a,b,,\".split(\",\")`의 결과는 4개다.",
                 "String은 불변이다. `s[0] = 'x'`는 안 된다."
+              ]
+            },
+            { h: "콘솔에서 읽기" },
+            {
+              list: [
+                "`readln()`은 한 줄을 읽고 입력이 끝났으면 예외를 던진다. `readlnOrNull()`은 그때 null을 준다. 알고리즘 문제에서 Scanner 대신 쓴다.",
+                "숫자 여러 개는 `val (a, b) = readln().split(\" \").map { it.toInt() }`로 읽는다."
               ]
             }
           ],
@@ -883,7 +897,8 @@ fun main() {
                 "중괄호 블록에서는 마지막 식이 값이다. 그 앞에 문장을 여러 개 둘 수 있다.",
                 "분기의 타입이 다르면 공통 상위 타입이 된다. `if (c) 1 else \"a\"`는 Int도 String도 아닌 상위 타입(Comparable, Serializable)이 되어 `length`나 `+`를 쓸 수 없다. 의도한 타입인지 본다.",
                 "함수 본문으로 바로 쓸 수 있다: `fun max(a: Int, b: Int) = if (a > b) a else b`",
-                "세 갈래 이상이면 `else if`를 잇기보다 when이 읽기 쉽다."
+                "세 갈래 이상이면 `else if`를 잇기보다 when이 읽기 쉽다.",
+                "값이 필요한 자리면 어디든 쓴다: `return if (ok) a else b`, `val x = if (ok) a else b`, `println(if (ok) \"예\" else \"아니요\")`"
               ]
             },
             { h: "조건은 Boolean만" },
@@ -997,6 +1012,39 @@ System.out.println(max); // 20`,
                   ["나머지", "`else ->`"]
                 ]
               }
+            },
+            { h: "return when: when이 올 수 있는 자리" },
+            { p: "when은 값을 내는 식이라서 값이 필요한 곳이면 어디든 쓴다. 실제 코드에서 가장 자주 보는 형태는 `return when`이다." },
+            {
+              lang: "kotlin",
+              code: `fun message(code: Int): String {
+    val prefix = "[$code]"                 // 앞에 다른 문장이 있을 때
+    return when (code) {                   // 고른 값을 그대로 반환
+        200 -> "$prefix 성공"
+        404 -> "$prefix 없음"
+        else -> "$prefix 기타"
+    }
+}`
+            },
+            {
+              table: {
+                head: ["자리", "예"],
+                rows: [
+                  ["반환", "`return when (x) { ... }`"],
+                  ["함수의 식 본문", "`fun f(x: Int) = when (x) { ... }`"],
+                  ["변수 초기화", "`val label = when (x) { ... }`"],
+                  ["함수 인자", "`println(when (x) { ... })`"],
+                  ["Elvis 오른쪽", "`cached ?: when (x) { ... }`"]
+                ]
+              }
+            },
+            {
+              list: [
+                "함수가 when 하나뿐이면 `= when`, 앞에 다른 문장이 있으면 `return when`을 쓴다.",
+                "분기마다 return을 쓰지 않는다. `when`이 고른 값을 바깥의 return 하나가 돌려준다.",
+                "분기 안에 `return`이나 `throw`를 쓰면 값을 내는 대신 함수를 바로 끝낸다: `404 -> return null`",
+                "`return if (a > b) a else b`, `return try { ... } catch (e: IOException) { null }`도 같은 원리다."
+              ]
             },
             { h: "규칙" },
             {
@@ -1123,6 +1171,25 @@ println(when (x) {
     is Int -> "정수"
     else -> "기타"
 })`
+            },
+            {
+              q: "출력은?",
+              options: [
+                "통과",
+                "우수",
+                "컴파일 오류"
+              ],
+              answer: 0,
+              explain: "위에서부터 검사해 처음 맞는 분기의 값이 return된다. 95는 60 이상이라 첫 분기에서 끝난다. 좁은 조건을 위에 둔다.",
+              code: `fun grade(score: Int): String {
+    return when {
+        score >= 60 -> "통과"
+        score >= 90 -> "우수"
+        else -> "재시험"
+    }
+}
+
+fun main() = println(grade(95))`
             }
           ]
         },
@@ -1610,6 +1677,19 @@ fun sum(a: Int, b: Int) = a + b`,
                 "항상 val이다. Java처럼 매개변수에 다시 대입할 수 없다. 바꿀 값은 지역 변수로 새로 선언한다.",
                 "전달 방식은 Java와 같다. 객체는 참조 값이 복사되므로 함수 안에서 객체의 내용을 바꾸면 호출한 쪽에도 보인다."
               ]
+            },
+            { h: "이름 규칙" },
+            {
+              table: {
+                head: ["대상", "규칙", "예"],
+                rows: [
+                  ["함수, 변수, 매개변수", "소문자로 시작하는 카멜 표기", "`loadUser`, `itemCount`"],
+                  ["클래스, 인터페이스, object", "대문자로 시작", "`UserRepository`"],
+                  ["`const val`, 최상위 불변 상수", "대문자와 밑줄", "`MAX_COUNT`"],
+                  ["값을 반환하지 않는 @Composable", "대문자로 시작하는 명사", "`PhotoCard`"],
+                  ["외부에 숨기는 프로퍼티", "밑줄로 시작", "`_uiState`"]
+                ]
+              }
             },
             { h: "함수를 둘 수 있는 곳" },
             {

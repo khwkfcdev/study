@@ -1,4 +1,4 @@
-# 21강. Hilt, Room, Retrofit, DataStore, Navigation
+# 22강. Hilt, Room, Retrofit, DataStore, Navigation
 
 > 의존성 주입, 로컬 DB, 네트워크, 설정 저장, 화면 이동과 백그라운드 작업 라이브러리를 Java 시절 방식과 비교합니다.
 
@@ -755,6 +755,464 @@ fun enqueueUpload(context: Context, photoId: Long) {
 **ID만 넘기고 목적지에서 다시 조회한다**
 
 route 인자는 작은 식별자용이다. 데이터의 원본은 Repository에 두고 목적지 ViewModel이 ID로 읽는다.
+
+</details>
+
+## 5. 런타임 권한과 Activity Result
+
+**한 줄 요약:** 카메라 같은 권한은 기능을 쓰는 순간 확인하고 요청한다. 다른 화면이나 앱에서 결과를 받을 때는 onActivityResult 대신 launcher를 등록하고 launch()를 부른다.
+
+~~~text
+rememberLauncherForActivityResult(Contract()) { result -> } · registerForActivityResult(...) · launcher.launch(input) · checkSelfPermission()
+~~~
+
+### Java
+
+~~~java
+private static final int REQ_CAMERA = 100;
+
+void onCameraClick() {
+    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED) {
+        openCamera();
+    } else {
+        ActivityCompat.requestPermissions(this,
+            new String[]{ Manifest.permission.CAMERA }, REQ_CAMERA);
+    }
+}
+
+@Override
+public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+    super.onRequestPermissionsResult(code, perms, results);
+    if (code == REQ_CAMERA && results.length > 0
+            && results[0] == PackageManager.PERMISSION_GRANTED) openCamera();
+}
+~~~
+
+### Kotlin
+
+~~~kotlin
+@Composable
+fun CameraButton(onOpenCamera: () -> Unit, onDenied: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var showReason by rememberSaveable { mutableStateOf(false) }
+
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->                                   // 사용자가 고른 결과
+        if (granted) onOpenCamera() else onDenied()
+    }
+
+    Button(onClick = {
+        val permission = Manifest.permission.CAMERA
+        when {
+            ContextCompat.checkSelfPermission(context, permission) ==
+                PackageManager.PERMISSION_GRANTED -> onOpenCamera()
+            activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) ->
+                showReason = true                    // 한 번 거부했다면 이유부터 설명
+            else -> launcher.launch(permission)
+        }
+    }) { Text("촬영") }
+
+    if (showReason) {
+        ReasonDialog(
+            onConfirm = {
+                showReason = false
+                launcher.launch(Manifest.permission.CAMERA)
+            },
+            onDismiss = { showReason = false }
+        )
+    }
+}
+~~~
+
+### 코드 따라가기
+
+1. launcher에 계약과 결과를 받을 람다를 등록
+2. 클릭하면 먼저 이미 허용됐는지 확인
+3. 한 번 거부한 적이 있으면 이유를 설명하는 대화상자를 먼저 표시
+4. 그 밖에는 launch()가 시스템 권한 대화상자를 띄움
+5. 결과가 Boolean으로 돌아와 카메라를 열거나 거부 처리를 함
+
+### 개념 정리
+
+예전에는 요청 코드(숫자)로 결과를 구분하고 onActivityResult 한곳에서 모두 처리했다. 요청과 처리 코드가 떨어져 있고 숫자가 겹치면 엉뚱한 결과를 받았다. Activity Result API는 무엇을 요청하고 무엇을 받는지를 계약(Contract) 객체로 묶는다. 입력과 결과의 타입이 정해져 있어 잘못 쓰면 컴파일되지 않는다. 권한 요청도 같은 방식이다.
+
+#### 자주 쓰는 계약(Contract)
+
+| 계약 | 하는 일 | 결과 |
+| --- | --- | --- |
+| `RequestPermission()` | 권한 하나 요청 | Boolean |
+| `RequestMultiplePermissions()` | 권한 여러 개 요청 | `Map<String, Boolean>` |
+| `PickVisualMedia()` | 사진 선택기. 권한이 필요 없다 | `Uri?` |
+| `TakePicture()` | 카메라 앱으로 촬영해 지정한 Uri에 저장 | Boolean |
+| `OpenDocument()` | 파일 선택 | `Uri?` |
+| `StartActivityForResult()` | 임의의 Activity 실행 | `ActivityResult` |
+
+#### 권한 요청 순서
+
+- 매니페스트에 `<uses-permission>`을 선언한다. 빠뜨리면 대화상자 없이 바로 거부된다.
+- 기능을 쓰려는 순간에 `checkSelfPermission`으로 확인한다. 앱을 켜자마자 묻지 않는다.
+- 한 번 거부한 사용자에게는 이유를 먼저 설명한다(`shouldShowRequestPermissionRationale`이 true일 때).
+- 거부해도 나머지 기능은 쓸 수 있게 둔다.
+
+#### 거부의 단계
+
+| 상태 | shouldShow... 값 | launch()의 결과 |
+| --- | --- | --- |
+| 아직 묻지 않음 | false | 대화상자가 뜬다 |
+| 한 번 거부 | true | 대화상자가 뜬다 |
+| 두 번 거부(영구 거부) | false | 대화상자 없이 거부된다 |
+
+- 처음 상태와 영구 거부가 둘 다 false라서 이 값만으로는 구분할 수 없다. 결과 콜백에서 거부된 뒤 다시 확인한다.
+- 카메라, 마이크, 위치는 "이번만 허용"이 있다. 다음에 다시 없어질 수 있으므로 쓸 때마다 확인한다.
+
+#### 권한이 필요 없는 방법부터
+
+| 하려는 일 | 권한 없이 |
+| --- | --- |
+| 사진 고르기 | `PickVisualMedia` |
+| 카메라 앱으로 한 장 찍기 | `TakePicture`(앱이 CAMERA를 선언하지 않은 경우) |
+| 연락처 하나 고르기 | `PickContact` |
+| 전화번호 눌러 주기 | `ACTION_DIAL` Intent |
+
+#### launcher 규칙
+
+- `registerForActivityResult`는 Activity나 Fragment가 시작되기 전에, 보통 프로퍼티로 등록한다. 버튼을 누를 때 등록하면 예외가 난다.
+- Compose에서는 `rememberLauncherForActivityResult`를 쓰고, `launch()`는 클릭 같은 이벤트에서 부른다. 구성 중에 바로 부르지 않는다.
+
+### 주의할 점
+
+매니페스트에 uses-permission을 선언하지 않으면 대화상자가 뜨지 않고 바로 거부된다. 두 번 거부한 뒤에도 대화상자가 뜨지 않는다. 그때는 launch()를 반복하지 말고 기능을 쓸 수 없는 이유를 화면에 보여 준다.
+
+### Android 실무에서는
+
+권한이 정말 필요한지부터 본다. 사진을 고르는 기능은 PickVisualMedia로 권한 없이 만들 수 있다. 허용 여부를 저장해 두지 말고 기능을 쓸 때마다 확인한다. 사용자가 설정에서 언제든 끌 수 있다.
+
+### 직접 써 보기
+
+~~~kotlin
+@Composable
+fun CameraButton(onOpenCamera: () -> Unit, onDenied: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    var showReason by rememberSaveable { mutableStateOf(false) }
+
+    val launcher = ____(
+        ActivityResultContracts.____()
+    ) { granted ->
+        if (granted) onOpenCamera() else onDenied()
+    }
+
+    Button(onClick = {
+        val permission = Manifest.permission.CAMERA
+        when {
+            ContextCompat.____(context, permission) ==
+                PackageManager.PERMISSION_GRANTED -> onOpenCamera()
+            activity != null &&
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) ->
+                showReason = true
+            else -> launcher.____(permission)
+        }
+    }) { Text("촬영") }
+
+    if (showReason) {
+        ReasonDialog(
+            onConfirm = {
+                showReason = false
+                launcher.launch(Manifest.permission.CAMERA)
+            },
+            onDismiss = { showReason = false }
+        )
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `rememberLauncherForActivityResult`
+2. `RequestPermission`
+3. `checkSelfPermission`
+4. `launch`
+
+</details>
+
+### 확인 문제
+
+**문제 1.** launch()를 불렀는데 대화상자 없이 바로 거부 결과가 왔다. 가능한 원인은?
+
+- 매니페스트 선언 누락이나 영구 거부
+- 람다의 결과 타입을 잘못 적은 것
+- 권한이 이미 허용된 것
+
+<details><summary>정답과 해설</summary>
+
+**매니페스트 선언 누락이나 영구 거부**
+
+선언하지 않은 권한은 요청할 수 없고, 두 번 거부한 권한은 시스템이 더 묻지 않는다. 이미 허용됐다면 true가 돌아온다.
+
+</details>
+
+**문제 2.** 갤러리에서 사진 한 장을 고르는 기능에 필요한 권한은?
+
+- 사진 선택기를 쓰면 필요 없다
+- READ_MEDIA_IMAGES 권한이 반드시 필요하다
+- CAMERA 권한이 반드시 필요하다
+
+<details><summary>정답과 해설</summary>
+
+**사진 선택기를 쓰면 필요 없다**
+
+PickVisualMedia 계약은 사용자가 고른 사진에만 접근을 준다. 저장소 전체를 읽는 권한을 요청하지 않아도 된다.
+
+</details>
+
+**문제 3.** registerForActivityResult를 버튼 클릭 안에서 호출하면?
+
+- 등록 시점이 늦어 예외가 난다
+- 클릭할 때마다 정상 동작한다
+- 결과가 두 번씩 전달된다
+
+<details><summary>정답과 해설</summary>
+
+**등록 시점이 늦어 예외가 난다**
+
+Activity가 시작되기 전에 등록해야 한다. 보통 프로퍼티로 선언하고 클릭에서는 launch()만 부른다.
+
+</details>
+
+## 6. Paging 3: 목록을 나눠 불러오기 (심화)
+
+**한 줄 요약:** PagingSource가 한 페이지를 불러오는 방법을, Pager가 그것을 Flow로 만드는 일을 맡는다. 화면은 collectAsLazyPagingItems로 받아 LazyColumn에 그리기만 한다.
+
+~~~text
+PagingSource<Key, Value> · Pager(PagingConfig(pageSize)) { source } · .flow.cachedIn(viewModelScope) · collectAsLazyPagingItems()
+~~~
+
+### Java
+
+~~~java
+recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+    @Override
+    public void onScrolled(RecyclerView rv, int dx, int dy) {
+        LinearLayoutManager lm = (LinearLayoutManager) rv.getLayoutManager();
+        boolean nearEnd = lm.findLastVisibleItemPosition() >= adapter.getItemCount() - 5;
+        if (nearEnd && !loading && !finished) {      // 상태를 직접 관리
+            loading = true;
+            api.list(++page, 20).enqueue(callback);  // 실패하면 page도 되돌려야 한다
+        }
+    }
+});
+~~~
+
+### Kotlin
+
+~~~kotlin
+class PhotoPagingSource(private val api: PhotoApi) : PagingSource<Int, Photo>() {
+
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Photo> {
+        val page = params.key ?: 1                   // 첫 요청은 key가 null
+        return try {
+            val photos = api.list(page, params.loadSize)
+            LoadResult.Page(
+                data = photos,
+                prevKey = if (page == 1) null else page - 1,
+                nextKey = if (photos.isEmpty()) null else page + 1   // null이면 끝
+            )
+        } catch (e: IOException) {
+            LoadResult.Error(e)
+        } catch (e: HttpException) {
+            LoadResult.Error(e)
+        }
+    }
+
+    // 새로고침할 때 지금 보던 위치의 페이지부터 다시 불러온다
+    override fun getRefreshKey(state: PagingState<Int, Photo>): Int? {
+        val position = state.anchorPosition ?: return null
+        val page = state.closestPageToPosition(position) ?: return null
+        return page.prevKey?.plus(1) ?: page.nextKey?.minus(1)
+    }
+}
+
+class PhotoViewModel(private val api: PhotoApi) : ViewModel() {
+    val photos: Flow<PagingData<Photo>> =
+        Pager(PagingConfig(pageSize = 20, initialLoadSize = 20)) { PhotoPagingSource(api) }
+            .flow
+            .cachedIn(viewModelScope)                // 화면 회전 뒤에도 유지
+}
+
+@Composable
+fun PhotoList(viewModel: PhotoViewModel) {
+    val photos = viewModel.photos.collectAsLazyPagingItems()
+    LazyColumn {
+        items(count = photos.itemCount, key = photos.itemKey { it.id }) { index ->
+            photos[index]?.let { PhotoRow(it) }      // 읽는 순간 다음 페이지를 준비
+        }
+        when (photos.loadState.append) {
+            is LoadState.Loading -> item { CircularProgressIndicator() }
+            is LoadState.Error -> item { RetryButton(onClick = { photos.retry() }) }
+            else -> Unit
+        }
+    }
+}
+~~~
+
+### 코드 따라가기
+
+1. load가 key로 받은 페이지를 불러와 LoadResult로 반환
+2. nextKey가 null이면 마지막 페이지로 판단
+3. Pager가 PagingSource를 Flow<PagingData>로 바꿈
+4. cachedIn이 불러온 페이지를 ViewModel 범위에 보관
+5. LazyColumn이 항목을 읽으면 끝에 가까워질 때 다음 load가 자동 실행
+6. append 상태로 목록 아래의 로딩과 재시도 표시
+
+### 개념 정리
+
+스크롤이 끝에 닿았는지 감지해 다음 페이지를 부르는 코드를 직접 쓰면 중복 요청, 실패한 페이지 재시도, 새로고침과의 충돌을 모두 처리해야 한다. Paging 라이브러리는 이 부분을 맡고, 개발자는 페이지 하나를 가져오는 함수만 작성한다. 로딩과 오류 상태도 함께 나와 화면에서 바로 쓸 수 있다.
+
+#### 구성 요소
+
+| 이름 | 계층 | 하는 일 |
+| --- | --- | --- |
+| `PagingSource` | Repository | 한 페이지를 불러오는 방법 |
+| `PagingConfig` | ViewModel/Repository | 페이지 크기, 미리 불러올 거리 |
+| `Pager` | ViewModel/Repository | 위 둘로 `Flow<PagingData>`를 만든다 |
+| `PagingData` | 전달 | 불러온 항목들의 묶음 |
+| `LazyPagingItems` | 화면 | LazyColumn에서 읽는 형태 |
+| `RemoteMediator` | Repository | 서버에서 받아 Room에 저장하며 페이징 |
+
+#### PagingConfig
+
+| 옵션 | 의미 | 기본값 |
+| --- | --- | --- |
+| `pageSize` | 한 번에 불러올 개수 | 필수 |
+| `initialLoadSize` | 처음에 불러올 개수 | pageSize의 3배 |
+| `prefetchDistance` | 끝에서 몇 개 남았을 때 미리 부를지 | pageSize |
+| `enablePlaceholders` | 아직 없는 항목을 null로 채울지 | true |
+
+- 페이지 번호 방식의 API에서는 `initialLoadSize`를 pageSize와 같게 둔다. 기본값이면 첫 요청만 3배 크기가 되어 2페이지에서 같은 항목이 다시 나온다.
+
+#### 화면의 상태
+
+| 위치 | 의미 |
+| --- | --- |
+| `items.loadState.refresh` | 처음 불러오기와 새로고침 |
+| `items.loadState.append` | 아래로 더 불러오기 |
+| `items.loadState.prepend` | 위로 더 불러오기 |
+
+- 값은 `LoadState.Loading`, `LoadState.Error`, `LoadState.NotLoading` 중 하나다. 첫 로딩은 화면 전체에, append 로딩은 목록 맨 아래에 보여 준다.
+- `items.retry()`는 실패한 요청만 다시 하고, `items.refresh()`는 처음부터 다시 불러온다.
+
+#### 데이터 출처별 선택
+
+| 출처 | 방법 |
+| --- | --- |
+| 서버만 | PagingSource를 직접 작성 |
+| Room만 | DAO가 `PagingSource<Int, T>`를 반환하게 선언. Room이 구현 |
+| 서버 + Room 캐시 | Room의 PagingSource와 `RemoteMediator` |
+
+#### 쓸지 말지
+
+- 전체가 수백 개 이하이면 Paging 없이 `List`와 LazyColumn으로 충분하다. LazyColumn은 보이는 것만 그린다.
+- PagingData는 UiState의 필드로 넣지 않고 따로 둔 Flow로 노출한다.
+
+### 주의할 점
+
+PagingSource는 한 번 무효화되면 다시 쓸 수 없다. Pager의 람다에서 매번 새로 만들고, 같은 인스턴스를 돌려주지 않는다. cachedIn을 빠뜨리면 화면을 돌릴 때마다 처음부터 다시 불러온다.
+
+### Android 실무에서는
+
+Room에 저장된 목록은 DAO가 PagingSource<Int, Photo>를 반환하도록 선언하면 구현이 만들어진다. 수백 개 이하의 목록에는 Paging을 쓰지 않는다. 코드가 늘어나는 만큼 얻는 것이 없다.
+
+### 직접 써 보기
+
+~~~kotlin
+class PhotoPagingSource(private val api: PhotoApi) : ____<Int, Photo>() {
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Photo> {
+        val page = params.key ?: 1
+        ____ {
+            val photos = api.list(page, params.loadSize)
+            LoadResult.____(
+                data = photos,
+                prevKey = if (page == 1) null else page - 1,
+                nextKey = if (photos.isEmpty()) null else page + 1
+            )
+        } catch (e: IOException) {
+            LoadResult.Error(e)
+        } catch (e: HttpException) {
+            LoadResult.Error(e)
+        }
+    }
+
+    override fun getRefreshKey(state: PagingState<Int, Photo>): Int? {
+        val position = state.anchorPosition ?: return null
+        val page = state.closestPageToPosition(position) ?: return null
+        return page.prevKey?.plus(1) ?: page.nextKey?.minus(1)
+    }
+}
+
+class PhotoViewModel(private val api: PhotoApi) : ViewModel() {
+    val photos: Flow<PagingData<Photo>> =
+        Pager(PagingConfig(pageSize = 20, initialLoadSize = 20)) { PhotoPagingSource(api) }
+            .flow
+            .____(viewModelScope)
+}
+
+@Composable
+fun PhotoList(viewModel: PhotoViewModel) {
+    val photos = viewModel.photos.____()
+    LazyColumn {
+        items(count = photos.itemCount, key = photos.itemKey { it.id }) { index ->
+            photos[index]?.let { PhotoRow(it) }
+        }
+        when (photos.loadState.append) {
+            is LoadState.Loading -> item { CircularProgressIndicator() }
+            is LoadState.Error -> item { RetryButton(onClick = { photos.retry() }) }
+            else -> Unit
+        }
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `PagingSource`
+2. `return try`
+3. `Page`
+4. `cachedIn`
+5. `collectAsLazyPagingItems`
+
+</details>
+
+### 확인 문제
+
+**문제 1.** load가 nextKey = null을 반환하면?
+
+- 더 불러올 페이지가 없다고 본다
+- 같은 페이지를 다시 요청한다
+- 오류로 처리해 재시도 버튼을 띄운다
+
+<details><summary>정답과 해설</summary>
+
+**더 불러올 페이지가 없다고 본다**
+
+nextKey는 다음 요청에 쓸 key다. null은 목록의 끝을 뜻한다.
+
+</details>
+
+**문제 2.** 페이지 번호 방식의 API에서 initialLoadSize를 pageSize와 같게 두는 이유는?
+
+- 첫 요청만 커지면 항목이 겹치기 때문에
+- 두 값이 다르면 컴파일되지 않기 때문에
+- 첫 화면을 더 느리게 불러오려고
+
+<details><summary>정답과 해설</summary>
+
+**첫 요청만 커지면 항목이 겹치기 때문에**
+
+기본값은 pageSize의 3배다. 1페이지를 60개로 받은 뒤 2페이지를 20개로 요청하면 21~40번째 항목이 다시 나온다.
 
 </details>
 

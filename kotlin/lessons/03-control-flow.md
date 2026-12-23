@@ -84,6 +84,7 @@ Java에서 if는 보통 동작을 수행하는 문이다. Kotlin에서는 if 전
 - 분기의 타입이 다르면 공통 상위 타입이 된다. `if (c) 1 else "a"`는 Int도 String도 아닌 상위 타입(Comparable, Serializable)이 되어 `length`나 `+`를 쓸 수 없다. 의도한 타입인지 본다.
 - 함수 본문으로 바로 쓸 수 있다: `fun max(a: Int, b: Int) = if (a > b) a else b`
 - 세 갈래 이상이면 `else if`를 잇기보다 when이 읽기 쉽다.
+- 값이 필요한 자리면 어디든 쓴다: `return if (ok) a else b`, `val x = if (ok) a else b`, `println(if (ok) "예" else "아니요")`
 
 #### 조건은 Boolean만
 
@@ -244,6 +245,34 @@ when은 위에서부터 분기를 검사해 처음 일치하는 분기만 실행
 | 조건식(대상 없는 when) | `when { a > b -> ...; else -> ... }` |
 | 나머지 | `else ->` |
 
+#### return when: when이 올 수 있는 자리
+
+when은 값을 내는 식이라서 값이 필요한 곳이면 어디든 쓴다. 실제 코드에서 가장 자주 보는 형태는 `return when`이다.
+
+~~~kotlin
+fun message(code: Int): String {
+    val prefix = "[$code]"                 // 앞에 다른 문장이 있을 때
+    return when (code) {                   // 고른 값을 그대로 반환
+        200 -> "$prefix 성공"
+        404 -> "$prefix 없음"
+        else -> "$prefix 기타"
+    }
+}
+~~~
+
+| 자리 | 예 |
+| --- | --- |
+| 반환 | `return when (x) { ... }` |
+| 함수의 식 본문 | `fun f(x: Int) = when (x) { ... }` |
+| 변수 초기화 | `val label = when (x) { ... }` |
+| 함수 인자 | `println(when (x) { ... })` |
+| Elvis 오른쪽 | `cached ?: when (x) { ... }` |
+
+- 함수가 when 하나뿐이면 `= when`, 앞에 다른 문장이 있으면 `return when`을 쓴다.
+- 분기마다 return을 쓰지 않는다. `when`이 고른 값을 바깥의 return 하나가 돌려준다.
+- 분기 안에 `return`이나 `throw`를 쓰면 값을 내는 대신 함수를 바로 끝낸다: `404 -> return null`
+- `return if (a > b) a else b`, `return try { ... } catch (e: IOException) { null }`도 같은 원리다.
+
 #### 규칙
 
 - 위에서부터 검사해 처음 일치한 분기 하나만 실행한다. fall-through가 없어서 break도 없다.
@@ -359,6 +388,32 @@ println(when (x) {
 **수**
 
 Int는 Number의 하위 타입이라 첫 분기에서 이미 일치한다. 좁은 타입을 위에 둔다.
+
+</details>
+
+**문제 4.** 출력은?
+
+~~~kotlin
+fun grade(score: Int): String {
+    return when {
+        score >= 60 -> "통과"
+        score >= 90 -> "우수"
+        else -> "재시험"
+    }
+}
+
+fun main() = println(grade(95))
+~~~
+
+- 통과
+- 우수
+- 컴파일 오류
+
+<details><summary>정답과 해설</summary>
+
+**통과**
+
+위에서부터 검사해 처음 맞는 분기의 값이 return된다. 95는 60 이상이라 첫 분기에서 끝난다. 좁은 조건을 위에 둔다.
 
 </details>
 

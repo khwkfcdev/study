@@ -1,4 +1,4 @@
-# 19강. Compose와 상태 관리
+# 20강. Compose와 상태 관리
 
 > 선언형 UI의 기본 문법, 상태 호이스팅, 부수 효과 처리를 View 시스템과 비교합니다.
 
@@ -157,7 +157,300 @@ remember는 Composition 수명 내에서 값을 기억한다.
 
 </details>
 
-## 2. 상태 호이스팅, Modifier, LazyColumn
+## 2. 화면 배치: Column, Row, Scaffold와 슬롯
+
+**한 줄 요약:** LinearLayout은 Column과 Row, FrameLayout은 Box가 대신한다. 화면의 뼈대는 Scaffold가 잡고, 내용은 @Composable () -> Unit 타입의 람다(슬롯)로 끼워 넣는다.
+
+~~~text
+Column(verticalArrangement, horizontalAlignment) { } · Row { } · Box { } · Spacer · Scaffold(topBar = { }) { innerPadding -> } · stringResource(R.string.x) · 16.dp / 14.sp
+~~~
+
+### Java
+
+~~~java
+// res/layout/activity_profile.xml
+// <LinearLayout android:orientation="vertical" android:padding="16dp">
+//   <com.google.android.material.appbar.MaterialToolbar android:id="@+id/toolbar" />
+//   <TextView android:id="@+id/name" android:layout_gravity="center_horizontal" />
+//   <include layout="@layout/info_row" />
+//   <Space android:layout_height="0dp" android:layout_weight="1" />
+//   <Button android:id="@+id/save" android:layout_width="match_parent" />
+// </LinearLayout>
+
+setContentView(R.layout.activity_profile);
+toolbar.setTitle(getString(R.string.profile));
+toolbar.setNavigationOnClickListener(v -> finish());
+nameView.setText(user.getName());
+saveButton.setOnClickListener(v -> save());
+~~~
+
+### Kotlin
+
+~~~kotlin
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(user: User, onBack: () -> Unit, onSave: () -> Unit) {
+    Scaffold(
+        topBar = {                                        // 슬롯: 위쪽 바
+            TopAppBar(
+                title = { Text(stringResource(R.string.profile)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.back)
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->                                   // 바에 가리지 않을 여백
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(user.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            InfoRow(label = "이메일") { Text(user.email) }
+            Spacer(Modifier.weight(1f))                   // 남은 공간을 차지
+            Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save))
+            }
+        }
+    }
+}
+
+// 내용을 슬롯으로 받는 Composable 만들기
+@Composable
+fun InfoRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        Spacer(Modifier.width(12.dp))
+        content()
+    }
+}
+~~~
+
+### 코드 따라가기
+
+1. Scaffold가 위쪽 바와 본문의 자리를 나눔
+2. topBar와 title, navigationIcon에 넘기는 중괄호는 모두 슬롯에 넣을 내용
+3. innerPadding을 본문에 적용해 바 뒤로 내용이 숨지 않게 함
+4. Column이 자식 사이를 8dp씩 띄우고 가로 가운데로 정렬
+5. weight(1f)를 준 Spacer가 남은 높이를 차지해 버튼이 아래로 밀림
+6. InfoRow는 content 슬롯을 받아 자기 Row 안에서 호출
+
+### 개념 정리
+
+XML에서는 부모 레이아웃과 속성으로 자리를 정했다. Compose에서는 부모 Composable이 자식을 어떻게 늘어놓을지 정하고, 자식은 Modifier로 크기와 여백을 정한다. TopAppBar의 title처럼 내용이 들어갈 자리는 문자열이 아니라 Composable 람다를 받는다. 이것을 슬롯이라 부른다. 그래서 Compose 코드에는 중괄호가 여러 겹 겹치는데, 각각이 어느 매개변수에 들어가는 내용인지 보면 읽힌다.
+
+#### 배치 컨테이너
+
+| Composable | View 시절 | 자식 배치 |
+| --- | --- | --- |
+| `Column` | 세로 LinearLayout | 위에서 아래로 |
+| `Row` | 가로 LinearLayout | 왼쪽에서 오른쪽으로 |
+| `Box` | FrameLayout | 겹쳐서 |
+| `LazyColumn`, `LazyRow` | RecyclerView | 보이는 것만 |
+| `LazyVerticalGrid(GridCells.Fixed(2))` | GridLayoutManager | 격자 |
+| `FlowRow` | FlexboxLayout | 넘치면 다음 줄로 |
+
+#### 배치와 정렬
+
+| 컨테이너 | 쌓는 방향(Arrangement) | 반대 방향(Alignment) |
+| --- | --- | --- |
+| `Column` | `verticalArrangement` | `horizontalAlignment` |
+| `Row` | `horizontalArrangement` | `verticalAlignment` |
+| `Box` | – | `contentAlignment`, 자식의 `Modifier.align` |
+
+- Arrangement의 값: `spacedBy(8.dp)`, `Center`, `SpaceBetween`, `Top`, `End`
+- 남은 공간 나누기: 자식에 `Modifier.weight(1f)`. Column과 Row 안에서만 쓸 수 있다.
+
+#### 자주 쓰는 Material 3 요소
+
+| 요소 | 용도 |
+| --- | --- |
+| `Surface` | 배경색, 모양, 그림자를 가진 바탕. 글자색도 맞춰 준다 |
+| `Card` | 묶음 하나 |
+| `Button`, `OutlinedButton`, `TextButton` | 강조 정도가 다른 버튼 |
+| `IconButton` + `Icon` | 아이콘 버튼 |
+| `OutlinedTextField` | 입력창 |
+| `AlertDialog`, `ModalBottomSheet` | 대화상자, 아래에서 올라오는 창 |
+| `SnackbarHost` | 잠깐 보이는 안내. Scaffold의 `snackbarHost` 자리에 둔다 |
+| `NavigationBar` | 아래쪽 탭 |
+
+#### 리소스와 단위
+
+| 코드 | 의미 |
+| --- | --- |
+| `stringResource(R.string.x, arg)` | 문자열. Composable 안에서만 호출 |
+| `painterResource(R.drawable.x)` | 이미지 |
+| `dimensionResource`, `colorResource` | 크기, 색 |
+| `16.dp` | 크기와 여백 |
+| `14.sp` | 글자 크기. 사용자의 글자 크기 설정을 따른다 |
+| `with(LocalDensity.current) { 16.dp.toPx() }` | 픽셀로 변환 |
+
+- 함수의 매개변수에 붙은 `@StringRes id: Int`, `@DrawableRes id: Int`는 그 종류의 리소스 ID만 받는다는 표시다.
+
+#### 슬롯 타입 읽기
+
+| 매개변수 타입 | 뜻 |
+| --- | --- |
+| `@Composable () -> Unit` | 아무 화면 내용 |
+| `(@Composable () -> Unit)?` | 없어도 되는 내용 |
+| `@Composable RowScope.() -> Unit` | Row 안에 놓일 내용. `weight`를 쓸 수 있다 |
+| `@Composable (PaddingValues) -> Unit` | 여백을 받아 그리는 내용(Scaffold의 본문) |
+| `LazyListScope.() -> Unit` | 화면 내용이 아니라 항목을 등록하는 블록. `item`, `items`를 부른다 |
+
+#### 꾸밀 때 자주 보이는 이름
+
+| 코드 | 의미 |
+| --- | --- |
+| `RoundedCornerShape(8.dp)`, `CircleShape` | 모서리 모양. `clip`이나 `shape =`에 준다 |
+| `ContentScale.Crop`, `.Fit` | 이미지를 채워 자르기, 전체가 보이게 맞추기 |
+| `TextAlign.Center` | 글자 정렬 |
+| `maxLines = 1, overflow = TextOverflow.Ellipsis` | 한 줄로 자르고 … 표시 |
+| `style = MaterialTheme.typography.bodyLarge` | 글자 크기와 굵기 묶음(`TextStyle`) |
+| `ButtonDefaults`, `CardDefaults`, `TopAppBarDefaults` | 요소의 기본 색과 크기. 일부만 바꿀 때 쓴다 |
+| `heightIn(min = 48.dp)`, `widthIn`, `sizeIn` | 최소, 최대 크기 |
+| `fillMaxHeight()`, `wrapContentSize()` | 높이 채우기, 내용 크기에 맞추기 |
+| `BorderStroke(1.dp, color)` | 테두리 |
+| `Brush.verticalGradient(...)` | 그라데이션 |
+| `MutableInteractionSource` | 눌림, 포커스 같은 입력 상태를 관찰할 때 |
+| `FocusRequester` | 코드로 입력창에 포커스 주기 |
+| `LocalInspectionMode.current` | 지금 미리보기 안인지 |
+| `WindowSizeClass` | 화면 폭을 구간으로 나눠 폰과 태블릿 배치를 고를 때 |
+| `rememberLazyListState()` | 목록의 스크롤 위치(`LazyListState`) |
+
+#### 화면 끝까지 그리기
+
+- `enableEdgeToEdge()`를 부르면 상태 표시줄과 내비게이션 바 뒤까지 그린다. targetSdk 35부터는 기본 동작이다.
+- 가려지지 않게 하려면 Scaffold의 innerPadding이나 `Modifier.safeDrawingPadding()`, `systemBarsPadding()`, 키보드에는 `imePadding()`을 쓴다.
+
+### 주의할 점
+
+Scaffold의 innerPadding을 쓰지 않으면 첫 줄이 위쪽 바 뒤에 숨는다. Column에 항목이 많아도 저절로 스크롤되지 않는다. verticalScroll을 붙이거나 LazyColumn을 쓴다. Column 안에서는 가로 정렬이 horizontalAlignment, 세로 배치가 verticalArrangement다. Row에서는 반대다.
+
+### Android 실무에서는
+
+Composable은 modifier: Modifier = Modifier를 첫 번째 선택 매개변수로 받아 가장 바깥 요소에 적용하는 것이 관례다. 화면에 보이는 문자열은 stringResource로 꺼내 번역할 수 있게 둔다. Icon에는 contentDescription을 쓰고, 옆에 같은 뜻의 글자가 있으면 null을 준다.
+
+### 직접 써 보기
+
+~~~kotlin
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(user: User, onBack: () -> Unit, onSave: () -> Unit) {
+    ____(
+        topBar = {
+            TopAppBar(
+                title = { Text(____(R.string.profile)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_back),
+                            contentDescription = stringResource(R.string.back)
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(____)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            ____ = Alignment.CenterHorizontally
+        ) {
+            Text(user.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            InfoRow(label = "이메일") { Text(user.email) }
+            Spacer(Modifier.____(1f))
+            Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save))
+            }
+        }
+    }
+}
+
+@Composable
+fun InfoRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    content: ____
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        Spacer(Modifier.width(12.dp))
+        content()
+    }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `Scaffold`
+2. `stringResource`
+3. `innerPadding`
+4. `horizontalAlignment`
+5. `weight`
+6. `@Composable () -> Unit`
+
+</details>
+
+### 확인 문제
+
+**문제 1.** Column 안의 자식들을 가로 가운데로 맞추려면?
+
+- horizontalAlignment에 CenterHorizontally
+- verticalArrangement에 Center
+- 각 자식의 Modifier.padding을 똑같이 계산
+
+<details><summary>정답과 해설</summary>
+
+**horizontalAlignment에 CenterHorizontally**
+
+Column은 세로로 쌓으므로 세로는 Arrangement(간격과 배치), 가로는 Alignment(정렬)가 맡는다.
+
+</details>
+
+**문제 2.** content: @Composable () -> Unit 매개변수의 뜻은?
+
+- 호출하는 쪽이 넣을 화면 내용을 받는 자리
+- 화면이 그려진 뒤 한 번 실행할 콜백
+- 화면을 문자열로 바꿔 돌려주는 함수
+
+<details><summary>정답과 해설</summary>
+
+**호출하는 쪽이 넣을 화면 내용을 받는 자리**
+
+슬롯이라 부른다. 받은 쪽은 원하는 위치에서 content()를 호출해 그 내용을 그린다.
+
+</details>
+
+**문제 3.** Scaffold가 넘겨주는 innerPadding을 무시하면?
+
+- 내용 일부가 위쪽 바에 가려진다
+- 컴파일 오류가 나서 실행할 수 없다
+- 위쪽 바가 화면에 나타나지 않는다
+
+<details><summary>정답과 해설</summary>
+
+**내용 일부가 위쪽 바에 가려진다**
+
+innerPadding에는 위아래 바가 차지하는 높이가 들어 있다. 본문의 가장 바깥 요소에 padding으로 적용한다.
+
+</details>
+
+## 3. 상태 호이스팅, Modifier, LazyColumn
 
 **한 줄 요약:** RecyclerView, Adapter, ViewHolder가 LazyColumn { items(list) { } } 하나로 줄어든다. 상태는 부모가 갖고 자식은 값과 콜백만 받는다.
 
@@ -319,7 +612,241 @@ Modifier는 쓴 순서대로 바깥에서 안으로 적용된다. clickable을 �
 
 </details>
 
-## 3. rememberSaveable과 Side Effect
+## 4. 테마, Preview, 이미지, 애니메이션
+
+**한 줄 요약:** 색과 글자는 MaterialTheme에서 꺼내 쓰고, 화면은 @Preview로 실행 없이 확인한다. 서버 이미지는 AsyncImage, 나타나고 사라지는 효과는 AnimatedVisibility를 쓴다.
+
+~~~text
+MaterialTheme(colorScheme = ...) · @Preview · AsyncImage(model = url, ...) · AnimatedVisibility(visible) { } · animateFloatAsState() · LocalContext.current
+~~~
+
+### Java
+
+~~~java
+// 테마: res/values/themes.xml, res/values-night/themes.xml
+// 이미지: Glide
+Glide.with(imageView).load(photo.getUrl()).into(imageView);
+
+// 애니메이션
+imageView.animate().scaleX(1f).scaleY(1f).start();
+
+// 나타나고 사라짐
+TransitionManager.beginDelayedTransition(container);
+description.setVisibility(expanded ? View.VISIBLE : View.GONE);
+~~~
+
+### Kotlin
+
+~~~kotlin
+@Composable
+fun AppTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit
+) {
+    val colors = if (dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Composable
+fun PhotoCard(photo: Photo) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0.9f,
+        label = "scale"
+    )
+    Card(onClick = { expanded = !expanded }) {
+        AsyncImage(                                  // Coil
+            model = photo.url,
+            contentDescription = photo.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+        )
+        Text(
+            text = photo.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        AnimatedVisibility(visible = expanded) {
+            Text(photo.description)
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)   // 다크 모드도 함께
+@Composable
+private fun PhotoCardPreview() {
+    AppTheme { PhotoCard(Photo("1", "바다", "", "여름 사진")) }
+}
+~~~
+
+### 코드 따라가기
+
+1. AppTheme이 시스템 설정에 맞는 색 구성을 골라 content를 감쌈
+2. expanded가 바뀌면 scale의 목표값이 바뀌고 중간 값이 자동으로 계산됨
+3. AsyncImage가 이미지를 백그라운드에서 받아 표시하고 캐시함
+4. graphicsLayer 람다 안에서 scale을 읽어 그리기 단계만 다시 실행
+5. @Preview 두 개가 라이트와 다크 화면을 나란히 보여 줌
+
+### 개념 정리
+
+XML에서는 테마가 styles.xml에, 미리보기가 레이아웃 편집기에, 애니메이션이 별도 API에 흩어져 있었다. Compose에서는 전부 Composable 함수다. 테마는 content를 감싸는 함수이고, 안쪽에서는 매개변수 없이 MaterialTheme.colorScheme으로 값을 읽는다. 이렇게 위에서 제공하고 아래에서 읽는 장치가 CompositionLocal이다. 애니메이션은 목표 상태만 바꾸면 중간 값을 Compose가 계산한다.
+
+#### MaterialTheme에서 꺼내 쓰는 값
+
+| 값 | 예 |
+| --- | --- |
+| 색 | `MaterialTheme.colorScheme.primary`, `.surface`, `.error` |
+| 글자 | `MaterialTheme.typography.titleMedium`, `.bodyLarge` |
+| 모양 | `MaterialTheme.shapes.medium` |
+
+- 배경색과 글자색은 짝으로 쓴다. `primary` 위에는 `onPrimary`, `surface` 위에는 `onSurface`다. 그래야 다크 모드에서도 읽힌다.
+- Android 12부터는 `dynamicLightColorScheme(context)`로 배경화면 색을 따를 수 있다.
+
+#### CompositionLocal
+
+| 항목 | `compositionLocalOf` | `staticCompositionLocalOf` |
+| --- | --- | --- |
+| 값이 바뀌면 | 읽은 곳만 다시 실행 | 제공한 블록 전체가 다시 실행 |
+| 알맞은 값 | 바뀔 수 있는 값 | 거의 안 바뀌는 값(간격, 테마) |
+
+- 읽을 때는 `LocalContext.current`처럼 `.current`를 쓴다. 자주 쓰는 것은 `LocalContext`, `LocalDensity`, `LocalFocusManager`다.
+- 어디서 온 값인지 코드에 드러나지 않으므로 화면 데이터나 ViewModel을 넘기는 데 쓰지 않는다. 데이터는 매개변수로 넘긴다.
+
+#### 애니메이션 고르기
+
+| 하려는 일 | API |
+| --- | --- |
+| 나타나고 사라짐 | `AnimatedVisibility(visible) { }` |
+| 값 하나를 부드럽게 | `animateFloatAsState`, `animateDpAsState`, `animateColorAsState` |
+| 내용이 늘고 줄 때 크기 | `Modifier.animateContentSize()` |
+| 화면 상태 전환 | `AnimatedContent`, `Crossfade` |
+| 목록 항목의 이동 | `Modifier.animateItem()`(key 필요) |
+
+- 크기나 투명도, 이동은 `graphicsLayer { }`나 `offset { }`의 람다 안에서 읽는다. 매 프레임 재구성하지 않고 그리기 단계에서만 바뀐다.
+
+#### @Preview
+
+| 매개변수 | 역할 |
+| --- | --- |
+| `showBackground = true` | 흰 배경 표시 |
+| `uiMode = Configuration.UI_MODE_NIGHT_YES` | 다크 모드로 보기 |
+| `fontScale = 1.5f` | 큰 글자 설정에서 보기 |
+| `widthDp`, `heightDp`, `device` | 화면 크기 지정 |
+| `@PreviewParameter` | 여러 데이터로 한 번에 보기 |
+
+- 미리보기에서는 ViewModel과 네트워크가 동작하지 않는다. 상태를 매개변수로 받는 Composable로 나눠야 미리보기가 쉽다.
+
+### 주의할 점
+
+색을 Color(0xFF...)로 직접 적으면 다크 모드에서 글자가 안 보이는 화면이 생긴다. MaterialTheme.colorScheme에서 꺼낸다. 또 미리보기에 ViewModel을 받는 화면을 그대로 넣으면 그려지지 않는다. 상태와 콜백만 받는 함수로 나눈 뒤 그 함수를 미리보기한다.
+
+### Android 실무에서는
+
+화면마다 라이트와 다크, 큰 글자(fontScale) 미리보기를 붙여 두면 기기 없이도 대부분의 레이아웃 문제를 찾는다. 이미지에는 contentDescription을 쓰고, 장식용이면 null을 명시한다.
+
+### 직접 써 보기
+
+~~~kotlin
+@Composable
+fun AppTheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    content: ____
+) {
+    val colors = if (dark) darkColorScheme() else lightColorScheme()
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Composable
+fun PhotoCard(photo: Photo) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val scale by ____(
+        targetValue = if (expanded) 1f else 0.9f,
+        label = "scale"
+    )
+    Card(onClick = { expanded = !expanded }) {
+        AsyncImage(
+            model = photo.url,
+            contentDescription = photo.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+        )
+        Text(
+            text = photo.title,
+            style = ____.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        ____(visible = expanded) {
+            Text(photo.description)
+        }
+    }
+}
+
+____(showBackground = true)
+@Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PhotoCardPreview() {
+    AppTheme { PhotoCard(Photo("1", "바다", "", "여름 사진")) }
+}
+~~~
+
+<details><summary>빈칸 정답</summary>
+
+1. `@Composable () -> Unit`
+2. `animateFloatAsState`
+3. `MaterialTheme`
+4. `AnimatedVisibility`
+5. `@Preview`
+
+</details>
+
+### 확인 문제
+
+**문제 1.** 안쪽 Composable이 매개변수 없이 MaterialTheme.colorScheme을 읽을 수 있는 이유는?
+
+- 바깥에서 CompositionLocal로 제공했기 때문에
+- 모든 색이 전역 상수로 선언되어 있기 때문에
+- 컴파일러가 매개변수를 자동으로 추가하기 때문에
+
+<details><summary>정답과 해설</summary>
+
+**바깥에서 CompositionLocal로 제공했기 때문에**
+
+MaterialTheme이 색, 글자, 모양을 CompositionLocal로 제공하고 안쪽에서는 가장 가까운 값을 읽는다.
+
+</details>
+
+**문제 2.** 애니메이션 값 scale을 graphicsLayer { } 람다 안에서 읽는 이유는?
+
+- 매 프레임 재구성을 피하려고
+- 애니메이션 시간을 늘리려고
+- 람다 밖에서는 값을 읽을 수 없어서
+
+<details><summary>정답과 해설</summary>
+
+**매 프레임 재구성을 피하려고**
+
+람다 안에서 읽으면 그리기 단계만 다시 실행된다. Composable 본문에서 읽으면 프레임마다 재구성된다.
+
+</details>
+
+**문제 3.** Modifier.background(Red).padding(16.dp)의 결과는?
+
+- 빨간 배경 안쪽에 여백이 생긴다
+- 빨간 배경 바깥쪽에 여백이 생긴다
+- 순서와 상관없이 항상 같은 모양이다
+
+<details><summary>정답과 해설</summary>
+
+**빨간 배경 안쪽에 여백이 생긴다**
+
+Modifier는 앞에서부터 바깥을 감싼다. 배경을 먼저 칠했으므로 여백은 배경 안쪽이다.
+
+</details>
+
+## 5. rememberSaveable과 Side Effect
 
 **한 줄 요약:** 회전에도 남아야 하는 화면 상태는 rememberSaveable에 둔다. Composable 안에서 코루틴이나 리스너 등록이 필요하면 LaunchedEffect와 DisposableEffect를 쓴다. 본문에서 직접 부수 효과를 실행하지 않는다.
 
@@ -513,7 +1040,7 @@ key가 바뀌면 진행 중이던 코루틴을 취소하고 새로 시작한다.
 
 </details>
 
-## 4. Compose 성능: 재구성 건너뛰기와 상태 읽기 위치 (심화)
+## 6. Compose 성능: 재구성 건너뛰기와 상태 읽기 위치 (심화)
 
 **한 줄 요약:** 재구성은 상태를 읽은 곳에서 일어난다. 자주 바뀌는 값은 읽는 위치를 아래로, 늦게 옮긴다. 목록에는 key를, 자주 바뀌는 값에서 계산한 조건에는 derivedStateOf를 쓴다.
 

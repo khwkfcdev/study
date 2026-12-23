@@ -1,4 +1,4 @@
-# 18강. 프로젝트 설정과 JSON
+# 19강. 프로젝트 설정과 JSON
 
 > Android 프로젝트의 Gradle 설정을 읽고 고치는 방법과, 서버 JSON을 Kotlin 객체로 바꾸는 kotlinx.serialization을 다룹니다.
 
@@ -140,6 +140,28 @@ Android 빌드는 플러그인이 하는 일과 의존성이 하는 일로 나�
 | Unresolved reference: libs.xxx | toml의 이름, `-`와 `.`의 변환 |
 | Serializer for class is not found | serialization 플러그인 |
 | plugin is no longer required | AGP 9에 남아 있는 kotlin-android 플러그인 |
+
+#### 릴리스 빌드와 R8
+
+R8은 릴리스 빌드에서 쓰지 않는 코드와 리소스를 지우고, 이름을 짧게 바꾼다. AGP 9.2까지는 아래처럼 켠다.
+
+~~~kotlin
+buildTypes {
+    release {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro"          // 남길 코드를 적는 파일
+        )
+    }
+}
+~~~
+
+- 디버그에서는 되는데 릴리스에서만 깨지면 R8부터 의심한다. 리플렉션으로 찾는 클래스가 지워지거나 이름이 바뀐 경우가 많다.
+- Gson으로 읽는 클래스처럼 이름이 필요한 것은 `-keep` 규칙으로 남긴다. kotlinx.serialization, Room, Hilt는 필요한 규칙을 라이브러리가 함께 제공한다.
+- `proguard-android.txt`는 AGP 9부터 지원하지 않는다. `-optimize`가 붙은 파일을 쓴다.
+- 출시한 앱의 오류 로그는 이름이 바뀌어 있다. 빌드할 때 나온 `mapping.txt`가 있어야 원래 이름으로 되돌릴 수 있다.
 
 ### 주의할 점
 

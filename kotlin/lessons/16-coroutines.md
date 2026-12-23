@@ -1,4 +1,4 @@
-# 15강. Coroutine 기초
+# 16강. Coroutine 기초
 
 > suspend 함수, 스코프, Dispatcher, async를 직접 실행해 보며 구조적 동시성까지 이해합니다.
 
