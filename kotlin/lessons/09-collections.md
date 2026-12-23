@@ -31,7 +31,7 @@ List는 순서와 중복을 허용하며 Set은 유일한 요소를 다룬다. M
 
 - `List`에는 변경 메서드가 없을 뿐이다. `val view: List<Int> = mutableList`로 받으면 원본이 바뀔 때 view에도 보인다.
 - 확실히 끊으려면 `toList()`로 복사한다.
-- JVM에서는 List와 MutableList가 모두 `java.util.List`다. Java 코드는 수정할 수 있다.
+- JVM에서는 List와 MutableList가 모두 `java.util.List`다. Java 코드는 수정 메서드를 호출할 수 있다. 원본이 바뀌거나 UnsupportedOperationException이 난다.
 
 #### 읽기
 
@@ -47,7 +47,7 @@ List는 순서와 중복을 허용하며 Set은 유일한 요소를 다룬다. M
 
 - `add`, `addAll`, `remove`, `removeAt`, `removeAll { 조건 }`, `clear()`, `list[i] = x`, `map[k] = v`, `sort()`, `sortBy { }`
 - `+`와 `-`는 새 컬렉션을 만든다: `val b = a + 1`
-- `+=`는 타입에 따라 다르게 동작한다. `var list: List<Int>`에서는 새 리스트를 만들어 다시 대입하고, `val list: MutableList<Int>`에서는 add다. `var`와 MutableList를 같이 쓰면 둘 중 무엇인지 모호해 컴파일 오류가 난다.
+- `+=`는 타입에 따라 다르게 동작한다. `var list: List<Int>`에서는 새 리스트를 만들어 다시 대입하고, `val list: MutableList<Int>`에서는 add다. `var`와 MutableList를 같이 쓰면 예전 컴파일러는 모호하다는 오류를 냈고, Kotlin 2.5.0에서는 add로 동작한다. 읽는 사람이 헷갈리므로 val과 MutableList, var와 List 중 하나로 쓴다.
 
 #### 배열
 

@@ -38,7 +38,7 @@ inline fun · noinline · crossinline · non-local return
 
 - 쓴다: 람다를 받는 작고 자주 불리는 함수, reified가 필요한 함수.
 - 쓰지 않는다: 람다를 받지 않는 일반 함수(컴파일러가 경고한다), 본문이 긴 함수.
-- 표준 라이브러리의 `forEach`, `map`, `filter`, `let`, `apply`, `use`, `repeat`, `measureTimeMillis`, `synchronized`가 모두 inline이다. 그래서 이 함수들 안에서 suspend 함수를 부르거나 바깥 함수를 return으로 끝낼 수 있다.
+- 표준 라이브러리의 `forEach`, `map`, `filter`, `let`, `apply`, `use`, `repeat`, `measureTimeMillis`가 모두 inline이다. 그래서 이 함수들 안에서 suspend 함수를 부르거나 바깥 함수를 return으로 끝낼 수 있다. `synchronized`도 inline이지만 그 안에서 suspend 함수를 부르면 컴파일 오류다.
 
 #### 왜 forEach 안에서는 suspend 호출이 되나
 

@@ -1210,6 +1210,19 @@ val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 _uiState.value = newState                      // 통째로 교체
 _uiState.update { it.copy(isLoading = false) } // 현재 값에서 일부만 바꿀 때`
             },
+            { h: "밑줄 프로퍼티 없이 쓰기(Kotlin 2.4부터)" },
+            {
+              lang: "kotlin",
+              code: `val uiState: StateFlow<UiState>
+    field = MutableStateFlow(UiState())        // 클래스 안에서만 Mutable로 보인다
+
+fun onLoaded() = uiState.update { it.copy(isLoading = false) }`
+            },
+            {
+              list: [
+                "조건: val이고, open이 아니고, 커스텀 getter와 위임이 없어야 한다. 실무 코드와 예제에는 아직 `_uiState` 방식이 많으므로 둘 다 읽을 수 있어야 한다."
+              ]
+            },
             { h: "StateFlow의 성질에서 나오는 주의점" },
             {
               list: [

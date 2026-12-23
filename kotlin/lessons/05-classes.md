@@ -30,7 +30,7 @@ class는 타입 선언이다. 클래스 이름 뒤 괄호는 주 생성자의 �
 #### 초기화 순서
 
 - 상위 클래스의 생성자 → 이 클래스의 프로퍼티 초기화식과 init 블록(소스에 적힌 순서대로) → 부 생성자의 본문.
-- init 블록에서 자기보다 아래에 선언된 프로퍼티를 읽으면 아직 초기화 전 값(0이나 null)이 나온다. 선언 순서가 실행 순서다.
+- 선언 순서가 실행 순서다. init 블록에서 자기보다 아래에 선언된 프로퍼티를 직접 읽으면 컴파일 오류다. 함수를 거쳐 간접으로 읽으면 컴파일은 되지만 초기화 전 값(0이나 null)이 나온다.
 
 #### Java와 다른 점
 
@@ -191,6 +191,13 @@ var name: String = ""
 
 - 읽기는 공개, 변경은 내부에서만: `var count = 0` 아래 줄에 `private set`
 - 내부는 가변, 밖으로는 읽기 전용: `private val _items = mutableListOf<Item>()` 와 `val items: List<Item> get() = _items`
+- 위 패턴을 프로퍼티 하나로 쓰는 문법(명시적 backing field)이 Kotlin 2.4에서 정식이 됐다. 클래스 안에서는 MutableList로, 밖에서는 List로 보인다.
+
+~~~kotlin
+val items: List<Item>
+    field = mutableListOf()
+~~~
+
 - 인터페이스에 프로퍼티 선언: `interface Named { val name: String }` 을 `class User(override val name: String) : Named`로 구현
 
 #### Java에서 보이는 이름
@@ -474,7 +481,7 @@ Java에서 static을 빼먹은 내부 클래스는 바깥 인스턴스를 붙잡
 
 #### 누수와의 관계
 
-- inner class, 객체 식, 바깥 멤버를 쓰는 람다는 바깥 인스턴스를 붙잡는다.
+- inner class, 그리고 바깥 멤버를 쓰는 객체 식과 람다는 바깥 인스턴스를 붙잡는다.
 - 이런 객체를 싱글턴, static 필드, 오래 도는 스레드에 넘기면 Activity가 해제되지 않는다.
 - Kotlin의 중첩 클래스는 기본이 바깥 참조가 없는 쪽이라 Java보다 실수할 여지가 적다.
 

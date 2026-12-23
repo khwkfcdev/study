@@ -32,7 +32,7 @@ Java에서 if는 보통 동작을 수행하는 문이다. Kotlin에서는 if 전
 
 - else가 반드시 있어야 한다. else가 없으면 값이 없는 경로가 생긴다.
 - 중괄호 블록에서는 마지막 식이 값이다. 그 앞에 문장을 여러 개 둘 수 있다.
-- 분기의 타입이 다르면 공통 상위 타입이 된다. `if (c) 1 else "a"`의 타입은 Any다. 의도하지 않은 Any가 생기지 않는지 본다.
+- 분기의 타입이 다르면 공통 상위 타입이 된다. `if (c) 1 else "a"`는 Int도 String도 아닌 상위 타입(Comparable, Serializable)이 되어 `length`나 `+`를 쓸 수 없다. 의도한 타입인지 본다.
 - 함수 본문으로 바로 쓸 수 있다: `fun max(a: Int, b: Int) = if (a > b) a else b`
 - 세 갈래 이상이면 `else if`를 잇기보다 when이 읽기 쉽다.
 
@@ -448,7 +448,7 @@ while은 조건이 참이면 실행하며 처음부터 거짓이면 실행하지
 | `return@label` | 람다 종료 |
 
 - 라벨은 `이름@`으로 붙이고 `@이름`으로 가리킨다. Java의 `outer:`와 `break outer`에 해당한다.
-- 일반 람다 안에서는 `break`와 `continue`를 쓸 수 없다. Kotlin 2.2부터는 forEach 같은 inline 함수의 람다 안에서 쓸 수 있다.
+- 람다 안의 `break`와 `continue`는 람다를 감싼 바깥 반복문에 적용된다. Kotlin 2.2부터, inline 함수에 넘긴 람다에서만 쓸 수 있다. forEach 자체를 멈추거나 건너뛰는 문법이 아니므로, 바깥에 for나 while이 없으면 컴파일 오류다.
 
 #### 반복문 대신 쓰는 함수
 
@@ -691,7 +691,7 @@ return@forEach는 Lee에 대한 람다만 종료한다.
 
 **return@forEach**
 
-람다 안에서는 continue를 쓸 수 없다. return@forEach가 현재 요소에 대한 람다 호출만 끝낸다.
+forEach는 반복문이 아니라 함수라서 continue의 대상이 되지 않는다. return@forEach가 현재 요소에 대한 람다 호출만 끝낸다.
 
 </details>
 

@@ -107,8 +107,8 @@ items.add("B");`,
           title: "숫자 타입과 변환",
           level: "core",
           runnable: true,
-          key: "int와 Integer의 구분 없이 Int 하나다. 숫자 타입 사이의 자동 확장(int → long)이 없어서 toLong()처럼 직접 변환한다.",
-          syntax: "Int · Long · Double · Float · Boolean · Char",
+          key: "정수는 Byte, Short, Int, Long, 실수는 Float, Double이다. int와 Integer의 구분 없이 Int 하나이고, 자동 확장(int → long)이 없어서 toLong()처럼 직접 변환한다.",
+          syntax: "Byte · Short · Int · Long · Float · Double · UInt · Boolean · Char · toLong()",
           why: "Kotlin은 정적 타입 언어다. Int, Long 등은 객체처럼 메서드를 호출할 수 있지만 JVM에서는 가능한 경우 기본형으로 표현된다. L은 Long 리터럴, f는 Float 리터럴, 작은따옴표는 Char, 큰따옴표는 String이다. 숫자 변수끼리의 변환은 명시적인 함수 호출이 원칙이다.",
           detail: [
             { h: "기본 타입 전체" },
@@ -140,14 +140,14 @@ items.add("B");`,
             {
               list: [
                 "변수끼리는 자동 확장이 없다. `val l: Long = intValue`는 오류이고 `intValue.toLong()`으로 쓴다.",
-                "모든 숫자 타입에 `toByte()`, `toShort()`, `toInt()`, `toLong()`, `toFloat()`, `toDouble()`이 있다.",
+                "정수 타입에는 `toByte()`, `toShort()`, `toInt()`, `toLong()`, `toFloat()`, `toDouble()`이 모두 있다. Float와 Double에서 Byte나 Short로는 바로 갈 수 없어 `d.toInt().toByte()`처럼 Int를 거친다.",
                 "리터럴은 받는 쪽 타입에 맞춰진다. `val l: Long = 1`과 `val b: Byte = 1`은 된다. 단 `val d: Double = 1`은 오류라서 `1.0`으로 써야 한다.",
                 "연산에서는 큰 쪽으로 맞춰진다. `1 + 2L`은 Long, `1 + 1.5`는 Double이다.",
                 "축소 변환은 값이 잘린다. `300.toByte()`는 44, `3.9.toInt()`는 3(버림)이다. 반올림은 `roundToInt()`를 쓴다.",
                 "문자열 변환: `\"12\".toInt()`(실패하면 NumberFormatException), `\"12\".toIntOrNull()`, `\"1.5\".toDouble()`, `12.toString()`."
               ]
             },
-            { h: "연산에서 Java와 다른 점" },
+            { h: "연산 규칙" },
             {
               table: {
                 head: ["항목", "Kotlin"],
@@ -190,12 +190,25 @@ try {
     println(7 / 2)                   // 정수 나눗셈
     println(7 / 2.0)
     println(ratio)
+    val small: Byte = 127            // 받는 쪽 타입에 맞춰짐
+    val port: Short = 8080
+    println(small + port)            // Byte + Short는 Int
+    val unsigned: UInt = 4_000_000_000u   // Int로는 담을 수 없는 값
+    println(unsigned)
+    val letter: Char = 'A'
+    val isUpper: Boolean = letter in 'A'..'Z'
+    println("$letter \${letter.code} $isUpper")
+    println(Int.MAX_VALUE + 1)       // 넘치면 음수로 순환
 }`,
           output: `20
 null
 3
 3.5
-0.5`,
+0.5
+8207
+4000000000
+A 65 true
+-2147483648`,
           steps: [
             "10은 Int, 10L은 Long, 0.5f는 Float로 추론",
             "Int를 Long 변수에 넣으려면 toLong()을 호출",
@@ -258,6 +271,7 @@ null
             },
             {
               list: [
+                "`$`가 많은 문자열(JSON 스키마, 쉘 스크립트)은 앞에 `$`를 여러 개 붙인다. `$$\"\"\"{\"$ref\": \"$$name\"}\"\"\"`에서는 `$$name`만 치환되고 `$ref`는 그대로 남는다(Kotlin 2.2부터).",
                 "`trimIndent()`는 공통 들여쓰기와 첫·마지막 빈 줄을 없앤다. `trimMargin()`은 각 줄에서 `|` 기호까지를 없앤다."
               ]
             },
@@ -282,7 +296,7 @@ null
             },
             {
               list: [
-                "`split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex(\"\\\\s+\"))`를 쓴다.",
+                "`split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex(\"\\\\s+\"))`를 쓴다. 또 Java는 끝의 빈 문자열을 버리지만 Kotlin은 남긴다. `\"a,b,,\".split(\",\")`의 결과는 4개다.",
                 "String은 불변이다. `s[0] = 'x'`는 안 된다."
               ]
             }
@@ -516,6 +530,7 @@ fun main() {
             },
             {
               list: [
+                "검사 결과를 지역 val에 담아도 스마트 캐스트가 이어진다(Kotlin 2.0부터): `val isText = x is String; if (isText) x.length`",
                 "안 될 때는 지역 val에 복사하거나(`val item = box.item`), `(box.item as? String)?.length`처럼 안전 캐스트와 safe call을 쓴다."
               ]
             },
@@ -748,7 +763,7 @@ fun main() {
               list: [
                 "else가 반드시 있어야 한다. else가 없으면 값이 없는 경로가 생긴다.",
                 "중괄호 블록에서는 마지막 식이 값이다. 그 앞에 문장을 여러 개 둘 수 있다.",
-                "분기의 타입이 다르면 공통 상위 타입이 된다. `if (c) 1 else \"a\"`의 타입은 Any다. 의도하지 않은 Any가 생기지 않는지 본다.",
+                "분기의 타입이 다르면 공통 상위 타입이 된다. `if (c) 1 else \"a\"`는 Int도 String도 아닌 상위 타입(Comparable, Serializable)이 되어 `length`나 `+`를 쓸 수 없다. 의도한 타입인지 본다.",
                 "함수 본문으로 바로 쓸 수 있다: `fun max(a: Int, b: Int) = if (a > b) a else b`",
                 "세 갈래 이상이면 `else if`를 잇기보다 when이 읽기 쉽다."
               ]
@@ -1094,7 +1109,7 @@ true
             {
               list: [
                 "라벨은 `이름@`으로 붙이고 `@이름`으로 가리킨다. Java의 `outer:`와 `break outer`에 해당한다.",
-                "일반 람다 안에서는 `break`와 `continue`를 쓸 수 없다. Kotlin 2.2부터는 forEach 같은 inline 함수의 람다 안에서 쓸 수 있다."
+                "람다 안의 `break`와 `continue`는 람다를 감싼 바깥 반복문에 적용된다. Kotlin 2.2부터, inline 함수에 넘긴 람다에서만 쓸 수 있다. forEach 자체를 멈추거나 건너뛰는 문법이 아니므로, 바깥에 for나 while이 없으면 컴파일 오류다."
               ]
             },
             { h: "반복문 대신 쓰는 함수" },
@@ -1290,7 +1305,7 @@ Park`,
                 "break@forEach"
               ],
               answer: 0,
-              explain: "람다 안에서는 continue를 쓸 수 없다. return@forEach가 현재 요소에 대한 람다 호출만 끝낸다."
+              explain: "forEach는 반복문이 아니라 함수라서 continue의 대상이 되지 않는다. return@forEach가 현재 요소에 대한 람다 호출만 끝낸다."
             }
           ]
         }

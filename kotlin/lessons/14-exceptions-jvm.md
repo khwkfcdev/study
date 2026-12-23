@@ -359,7 +359,7 @@ Kotlin은 연산자 기호마다 대응하는 함수 이름을 정해 두었다.
 | --- | --- | --- |
 | `a == b` | 값이 같은가. null이어도 안전하다 | `Objects.equals(a, b)` |
 | `a === b` | 같은 객체인가 | `a == b` |
-| `a < b` | 순서. `Comparable`을 구현해야 한다 | `a.compareTo(b) < 0` |
+| `a < b` | 순서. `Comparable`을 구현하거나 `operator fun compareTo`가 있어야 한다 | `a.compareTo(b) < 0` |
 
 - equals를 재정의하면 hashCode도 재정의해야 한다. data class는 둘 다 만들어 준다.
 - 일반 class는 equals를 재정의하지 않으면 `==`도 같은 객체인지를 본다.
@@ -535,6 +535,9 @@ Kotlin 프로퍼티 하나는 JVM에서 필드, getter, setter, 생성자 매개
 | `@set:` | setter | `@set:Inject var repo: Repo` |
 | `@param:` | 생성자 매개변수 | `@param:Json(name = "id") val id: Long` |
 | `@file:` | 파일 | `@file:JvmName("Strings")` |
+| `@all:` | 매개변수, 프로퍼티, 필드, getter, setter 중 해당하는 곳 전부(Kotlin 2.4부터) | `@all:Email val email: String` |
+
+- 접두사를 쓰지 않으면 생성자 매개변수와, 프로퍼티(불가능하면 필드)에 붙는다. Kotlin 2.4 전에는 매개변수에만 붙었으므로 필드에 필요한 어노테이션은 `@field:`로 적어 두는 편이 안전하다.
 
 #### Kotlin 선언이 Java에서 보이는 모습
 

@@ -159,7 +159,7 @@ val String.lastChar: Char get() = this[lastIndex] · fun String?.orUnknown()
 val String.lastChar: Char
     get() = this[lastIndex]
 
-var View.isShown: Boolean
+var View.visible: Boolean          // View에 이미 있는 isShown 같은 이름은 멤버가 우선해 가려진다
     get() = visibility == View.VISIBLE
     set(value) { visibility = if (value) View.VISIBLE else View.GONE }
 ~~~

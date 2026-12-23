@@ -52,6 +52,7 @@ val (count, setCount) = remember { mutableStateOf(0) }  // 값과 변경 함수�
                   ["일반 지역 변수", "사라진다", "사라진다", "사라진다"],
                   ["`remember`", "유지", "사라진다", "사라진다"],
                   ["`rememberSaveable`", "유지", "유지", "유지(Bundle에 저장)"],
+                  ["`retain`", "유지", "유지", "사라진다. 직렬화할 수 없는 객체(플레이어, 캐시)용. Compose 1.10부터"],
                   ["ViewModel", "유지", "유지", "사라진다. SavedStateHandle을 쓰면 유지"]
                 ]
               }
@@ -295,7 +296,7 @@ fun NameList(names: List<String>, onSelect: (String) -> Unit) {
             {
               list: [
                 "기본 타입, String, Parcelable(`@Parcelize`), Serializable, 그리고 이들의 리스트.",
-                "그 밖의 타입은 `Saver`를 만들어 넘긴다(`listSaver`, `mapSaver`).",
+                "`@Serializable` 클래스는 `rememberSerializable`로 저장한다. 그 밖의 타입은 `Saver`를 만들어 넘긴다(`listSaver`, `mapSaver`).",
                 "Bundle에는 크기 한도가 있다. 큰 데이터 대신 ID만 저장하고 내용은 다시 조회한다."
               ]
             },
@@ -505,8 +506,10 @@ class ProfileViewModel(
             try {
                 val user = repository.getUser()   // suspend 함수
                 _uiState.update { it.copy(isLoading = false, user = user) }
-            } catch (e: IOException) {
+            } catch (e: IOException) {            // 연결 실패
                 _uiState.update { it.copy(isLoading = false, errorMessage = "네트워크 오류") }
+            } catch (e: HttpException) {          // Retrofit의 4xx, 5xx
+                _uiState.update { it.copy(isLoading = false, errorMessage = "서버 오류") }
             }
         }
     }
@@ -750,7 +753,9 @@ class PhotoRepository(private val api: PhotoApi, private val dao: PhotoDao) {
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e                            // 취소는 그대로 전달
-    } catch (e: IOException) {
+    } catch (e: IOException) {             // 연결 실패, 타임아웃
+        Result.failure(e)
+    } catch (e: HttpException) {           // 4xx, 5xx 응답. IOException이 아니다
         Result.failure(e)
     }
 }
@@ -778,7 +783,7 @@ class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() 
             "한 번의 update로 새로고침 종료와 메시지를 함께 반영",
             "화면이 스낵바를 띄운 뒤 messageShown()으로 메시지를 비움"
           ],
-          pitfall: "isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되는 조합이 생긴다. 배타적인 것은 sealed 타입이나 enum 하나로 합친다. 예외 메시지(e.message)를 그대로 사용자에게 보여 주지 않고 사용자용 문구로 바꾼다.",
+          pitfall: "isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되는 조합이 생긴다. Retrofit의 HttpException은 IOException의 하위 타입이 아니라서 IOException만 잡으면 404나 500 응답에서 앱이 종료된다. 배타적인 것은 sealed 타입이나 enum 하나로 합친다. 예외 메시지(e.message)를 그대로 사용자에게 보여 주지 않고 사용자용 문구로 바꾼다.",
           practice: "목록 화면은 data class, 로그인이나 결제처럼 단계가 분명한 화면은 sealed 타입이 잘 맞는다. Room Flow가 목록을 공급하고 refresh는 성공과 실패만 알리는 구조가 오프라인 우선 앱의 기본형이다.",
           quiz: [
             {
@@ -944,7 +949,7 @@ object NetworkModule {
     @Provides @Singleton                          // 직접 만들 수 없는 외부 객체
     fun providePhotoApi(): PhotoApi = Retrofit.Builder()
         .baseUrl("https://example.com/")
-        .addConverterFactory(MoshiConverterFactory.create())
+        .addConverterFactory(Json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(PhotoApi::class.java)
 }`,
@@ -1044,8 +1049,26 @@ object NetworkModule {
             },
             {
               list: [
-                "JSON 변환기는 kotlinx.serialization이나 Moshi를 쓴다. Gson은 Kotlin의 non-null 타입을 지키지 않아 빠진 필드가 null로 들어간다.",
+                "HttpException은 RuntimeException의 하위 타입이다. `catch (e: IOException)`만으로는 잡히지 않으므로 둘 다 처리한다.",
+                "JSON 변환기는 kotlinx.serialization이나 Moshi를 쓴다. kotlinx.serialization은 DTO에 `@Serializable`을 붙인다. Moshi는 Kotlin 클래스에 `@JsonClass(generateAdapter = true)`(코드 생성)나 KotlinJsonAdapterFactory가 필요하다. Gson은 Kotlin의 non-null 타입을 지키지 않아 빠진 필드가 null로 들어간다.",
                 "공통 헤더, 로그, 토큰 갱신은 OkHttp의 Interceptor와 Authenticator에 둔다."
+              ]
+            },
+            { h: "Room 2와 Room 3" },
+            {
+              table: {
+                head: ["항목", "Room 2.x", "Room 3.x(2026년 7월 정식)"],
+                rows: [
+                  ["패키지와 의존성", "`androidx.room`", "`androidx.room3`"],
+                  ["코드 생성", "KSP, kapt, Java 어노테이션 프로세서", "KSP만"],
+                  ["DAO 함수", "일반 함수도 가능", "suspend 함수이거나 Flow 같은 관찰 타입을 반환해야 한다"],
+                  ["대상", "Android 중심", "Kotlin Multiplatform"]
+                ]
+              }
+            },
+            {
+              list: [
+                "Entity, DAO, Database로 나누는 구조와 어노테이션 이름은 같다. suspend와 Flow로만 쓴 DAO는 옮기기 쉽다."
               ]
             },
             { h: "둘을 함께 쓰는 구조" },
@@ -1233,6 +1256,44 @@ class SettingsRepository(private val context: Context) {
               list: [
                 "이동 옵션은 람다로 준다: `navigate(Home) { popUpTo(Login) { inclusive = true }; launchSingleTop = true }`",
                 "화면 Composable은 NavController를 받지 않는다. `onBack: () -> Unit`, `onItemClick: (Long) -> Unit` 같은 콜백만 받는다. 그래야 미리보기와 테스트가 된다."
+              ]
+            },
+            { h: "Navigation 2와 Navigation 3" },
+            { p: "위 내용은 Navigation 2(NavHost)다. 2025년 11월에 Compose 전용으로 새로 만든 Navigation 3이 정식으로 나왔고, 공식 문서는 Navigation Compose 사용자에게 이전을 권한다. 가장 큰 차이는 백스택을 개발자가 직접 가진 리스트로 다룬다는 점이다." },
+            {
+              table: {
+                head: ["항목", "Navigation 2", "Navigation 3"],
+                rows: [
+                  ["백스택", "NavController 안에 있다", "`rememberNavBackStack(Home)`으로 만든 리스트"],
+                  ["이동", "`navController.navigate(Detail(1))`", "`backStack.add(Detail(1))`"],
+                  ["뒤로", "`popBackStack()`", "`backStack.removeLastOrNull()`"],
+                  ["화면 연결", "`NavHost { composable<Detail> { } }`", "`NavDisplay(entryProvider = entryProvider { entry<Detail> { } })`"],
+                  ["목적지 선언", "`@Serializable` 클래스", "`@Serializable` 클래스에 `NavKey` 구현"]
+                ]
+              }
+            },
+            {
+              lang: "kotlin",
+              code: `@Serializable data object Home : NavKey
+@Serializable data class Detail(val id: Long) : NavKey
+
+@Composable
+fun AppNav() {
+    val backStack = rememberNavBackStack(Home)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryProvider = entryProvider {
+            entry<Home> { HomeScreen(onItemClick = { id -> backStack.add(Detail(id)) }) }
+            entry<Detail> { key -> DetailScreen(photoId = key.id) }
+        }
+    )
+}`
+            },
+            {
+              list: [
+                "새 Compose 앱이면 Navigation 3부터 검토한다. 기존 코드와 Fragment 앱에서는 Navigation 2를 계속 만나게 된다.",
+                "두 버전 모두 `@Serializable`을 쓰려면 Kotlin serialization Gradle 플러그인이 필요하다."
               ]
             },
             { h: "백그라운드 작업 수단 고르기" },
@@ -1443,7 +1504,7 @@ class PhotoRepositoryImpl @Inject constructor(
               list: [
                 "준비 → 실행 → 검증의 세 단락으로 쓴다.",
                 "테스트 하나는 동작 하나를 검증한다.",
-                "이름은 백틱으로 감싼 문장으로 쓸 수 있다. 조건과 기대 결과를 적는다.",
+                "이름은 백틱으로 감싼 문장으로 쓸 수 있다. 조건과 기대 결과를 적는다. 계측 테스트에서는 minSdk가 30보다 낮으면 이름에 공백을 쓸 수 없다.",
                 "상태가 data class면 `assertEquals(기대상태, 실제상태)` 한 줄로 전체를 비교한다."
               ]
             }

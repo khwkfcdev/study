@@ -97,7 +97,7 @@ object NetworkModule {
     @Provides @Singleton                          // 직접 만들 수 없는 외부 객체
     fun providePhotoApi(): PhotoApi = Retrofit.Builder()
         .baseUrl("https://example.com/")
-        .addConverterFactory(MoshiConverterFactory.create())
+        .addConverterFactory(Json.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(PhotoApi::class.java)
 }
@@ -200,8 +200,20 @@ Room은 SQLite 저장소의 타입 안전한 접근 계층을 생성한다. Enti
 | `suspend fun get(): T` | HttpException | IOException |
 | `suspend fun get(): Response<T>` | 예외 없음. `isSuccessful`이 false | IOException |
 
-- JSON 변환기는 kotlinx.serialization이나 Moshi를 쓴다. Gson은 Kotlin의 non-null 타입을 지키지 않아 빠진 필드가 null로 들어간다.
+- HttpException은 RuntimeException의 하위 타입이다. `catch (e: IOException)`만으로는 잡히지 않으므로 둘 다 처리한다.
+- JSON 변환기는 kotlinx.serialization이나 Moshi를 쓴다. kotlinx.serialization은 DTO에 `@Serializable`을 붙인다. Moshi는 Kotlin 클래스에 `@JsonClass(generateAdapter = true)`(코드 생성)나 KotlinJsonAdapterFactory가 필요하다. Gson은 Kotlin의 non-null 타입을 지키지 않아 빠진 필드가 null로 들어간다.
 - 공통 헤더, 로그, 토큰 갱신은 OkHttp의 Interceptor와 Authenticator에 둔다.
+
+#### Room 2와 Room 3
+
+| 항목 | Room 2.x | Room 3.x(2026년 7월 정식) |
+| --- | --- | --- |
+| 패키지와 의존성 | `androidx.room` | `androidx.room3` |
+| 코드 생성 | KSP, kapt, Java 어노테이션 프로세서 | KSP만 |
+| DAO 함수 | 일반 함수도 가능 | suspend 함수이거나 Flow 같은 관찰 타입을 반환해야 한다 |
+| 대상 | Android 중심 | Kotlin Multiplatform |
+
+- Entity, DAO, Database로 나누는 구조와 어노테이션 이름은 같다. suspend와 Flow로만 쓴 DAO는 옮기기 쉽다.
 
 #### 둘을 함께 쓰는 구조
 
@@ -429,6 +441,39 @@ Navigation Compose는 화면 목적지를 그래프로 선언하고 NavControlle
 
 - 이동 옵션은 람다로 준다: `navigate(Home) { popUpTo(Login) { inclusive = true }; launchSingleTop = true }`
 - 화면 Composable은 NavController를 받지 않는다. `onBack: () -> Unit`, `onItemClick: (Long) -> Unit` 같은 콜백만 받는다. 그래야 미리보기와 테스트가 된다.
+
+#### Navigation 2와 Navigation 3
+
+위 내용은 Navigation 2(NavHost)다. 2025년 11월에 Compose 전용으로 새로 만든 Navigation 3이 정식으로 나왔고, 공식 문서는 Navigation Compose 사용자에게 이전을 권한다. 가장 큰 차이는 백스택을 개발자가 직접 가진 리스트로 다룬다는 점이다.
+
+| 항목 | Navigation 2 | Navigation 3 |
+| --- | --- | --- |
+| 백스택 | NavController 안에 있다 | `rememberNavBackStack(Home)`으로 만든 리스트 |
+| 이동 | `navController.navigate(Detail(1))` | `backStack.add(Detail(1))` |
+| 뒤로 | `popBackStack()` | `backStack.removeLastOrNull()` |
+| 화면 연결 | `NavHost { composable<Detail> { } }` | `NavDisplay(entryProvider = entryProvider { entry<Detail> { } })` |
+| 목적지 선언 | `@Serializable` 클래스 | `@Serializable` 클래스에 `NavKey` 구현 |
+
+~~~kotlin
+@Serializable data object Home : NavKey
+@Serializable data class Detail(val id: Long) : NavKey
+
+@Composable
+fun AppNav() {
+    val backStack = rememberNavBackStack(Home)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryProvider = entryProvider {
+            entry<Home> { HomeScreen(onItemClick = { id -> backStack.add(Detail(id)) }) }
+            entry<Detail> { key -> DetailScreen(photoId = key.id) }
+        }
+    )
+}
+~~~
+
+- 새 Compose 앱이면 Navigation 3부터 검토한다. 기존 코드와 Fragment 앱에서는 Navigation 2를 계속 만나게 된다.
+- 두 버전 모두 `@Serializable`을 쓰려면 Kotlin serialization Gradle 플러그인이 필요하다.
 
 #### 백그라운드 작업 수단 고르기
 

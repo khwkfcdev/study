@@ -178,6 +178,7 @@ Any는 Kotlin 비널 타입의 최상위 타입이고 Any?는 null도 허용한�
 | val 프로퍼티 | 같은 모듈 안이고 커스텀 getter와 open이 아니면 된다 |
 | var 프로퍼티 | 안 된다. 다른 스레드나 코드가 그 사이에 바꿀 수 있다 |
 
+- 검사 결과를 지역 val에 담아도 스마트 캐스트가 이어진다(Kotlin 2.0부터): `val isText = x is String; if (isText) x.length`
 - 안 될 때는 지역 val에 복사하거나(`val item = box.item`), `(box.item as? String)?.length`처럼 안전 캐스트와 safe call을 쓴다.
 
 #### Any와 캐스트의 한계

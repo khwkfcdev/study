@@ -339,7 +339,7 @@ object 선언은 이름을 가진 싱글턴 객체를 정의한다. JVM에서 �
 
 - 최상위, object, companion object 안에서만 선언한다.
 - 기본 타입과 String만 된다. 함수 호출 결과는 넣을 수 없다.
-- 컴파일할 때 사용하는 쪽에 값이 그대로 박힌다. 어노테이션 인자로 쓸 수 있는 것은 const뿐이다.
+- 컴파일할 때 사용하는 쪽에 값이 그대로 박힌다. 프로퍼티 중에서 어노테이션 인자로 쓸 수 있는 것은 const val뿐이다.
 
 #### 싱글턴을 쓸 때
 
@@ -562,12 +562,12 @@ when에 else를 넣으면 새 상태를 추가해도 컴파일러가 알려 주�
 **문제 1.** sealed UiState에 새 상태를 추가하고 exhaustive when에서 빠뜨리면?
 
 - 항상 무시
-- 컴파일 오류 가능
+- 컴파일 오류가 난다
 - 무조건 NPE
 
 <details><summary>정답과 해설</summary>
 
-**컴파일 오류 가능**
+**컴파일 오류가 난다**
 
 모든 경우를 처리해야 하는 when 표현식에서는 누락된 분기를 추가해야 한다.
 
@@ -610,6 +610,7 @@ value class는 프로퍼티 하나를 감싸는 타입이다. 컴파일러는 Us
 
 #### value class 규칙
 
+- JVM에서는 선언 위에 `@JvmInline`을 붙여야 한다.
 - 주 생성자에 val 프로퍼티 하나만 둔다.
 - init 블록, 메서드, 계산 프로퍼티, 인터페이스 구현은 된다. 저장소가 있는 프로퍼티를 더 두거나 상속하는 것은 안 된다.
 - `===`(참조 비교)는 쓸 수 없다.
@@ -620,7 +621,7 @@ value class는 프로퍼티 하나를 감싸는 타입이다. 컴파일러는 Us
 
 - 긴 함수 타입에 이름 붙이기: `typealias OnResult = (Result<User>) -> Unit`
 - 긴 제네릭 타입 줄이기: `typealias UserMap = Map<String, List<User>>`
-- 최상위에만 선언한다.
+- 최상위에 선언한다. Kotlin 2.3부터는 클래스, 인터페이스, object 안에도 선언할 수 있다. 함수 안에는 선언할 수 없다.
 - 이름이 겹치는 두 클래스를 함께 쓸 때는 typealias 대신 import 별칭도 된다: `import com.a.User as RemoteUser`
 
 ### Java

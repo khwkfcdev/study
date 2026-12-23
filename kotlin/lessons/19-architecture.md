@@ -94,8 +94,10 @@ class ProfileViewModel(
             try {
                 val user = repository.getUser()   // suspend 함수
                 _uiState.update { it.copy(isLoading = false, user = user) }
-            } catch (e: IOException) {
+            } catch (e: IOException) {            // 연결 실패
                 _uiState.update { it.copy(isLoading = false, errorMessage = "네트워크 오류") }
+            } catch (e: HttpException) {          // Retrofit의 4xx, 5xx
+                _uiState.update { it.copy(isLoading = false, errorMessage = "서버 오류") }
             }
         }
     }
@@ -365,7 +367,9 @@ class PhotoRepository(private val api: PhotoApi, private val dao: PhotoDao) {
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e                            // 취소는 그대로 전달
-    } catch (e: IOException) {
+    } catch (e: IOException) {             // 연결 실패, 타임아웃
+        Result.failure(e)
+    } catch (e: HttpException) {           // 4xx, 5xx 응답. IOException이 아니다
         Result.failure(e)
     }
 }
@@ -398,7 +402,7 @@ class PhotoListViewModel(private val repository: PhotoRepository) : ViewModel() 
 
 ### 주의할 점
 
-isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되는 조합이 생긴다. 배타적인 것은 sealed 타입이나 enum 하나로 합친다. 예외 메시지(e.message)를 그대로 사용자에게 보여 주지 않고 사용자용 문구로 바꾼다.
+isLoading, isError, isEmpty 같은 Boolean을 여러 개 두면 서로 모순되는 조합이 생긴다. Retrofit의 HttpException은 IOException의 하위 타입이 아니라서 IOException만 잡으면 404나 500 응답에서 앱이 종료된다. 배타적인 것은 sealed 타입이나 enum 하나로 합친다. 예외 메시지(e.message)를 그대로 사용자에게 보여 주지 않고 사용자용 문구로 바꾼다.
 
 ### Android 실무에서는
 

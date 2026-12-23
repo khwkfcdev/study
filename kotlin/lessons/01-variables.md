@@ -123,10 +123,10 @@ val은 재대입을 막는다. var는 재대입할 수 있고, val로 잡은 가
 
 ## 2. 숫자 타입과 변환
 
-**한 줄 요약:** int와 Integer의 구분 없이 Int 하나다. 숫자 타입 사이의 자동 확장(int → long)이 없어서 toLong()처럼 직접 변환한다.
+**한 줄 요약:** 정수는 Byte, Short, Int, Long, 실수는 Float, Double이다. int와 Integer의 구분 없이 Int 하나이고, 자동 확장(int → long)이 없어서 toLong()처럼 직접 변환한다.
 
 ~~~text
-Int · Long · Double · Float · Boolean · Char
+Byte · Short · Int · Long · Float · Double · UInt · Boolean · Char · toLong()
 ~~~
 
 ### 개념 정리
@@ -155,13 +155,13 @@ Kotlin은 정적 타입 언어다. Int, Long 등은 객체처럼 메서드를 �
 #### 타입 변환
 
 - 변수끼리는 자동 확장이 없다. `val l: Long = intValue`는 오류이고 `intValue.toLong()`으로 쓴다.
-- 모든 숫자 타입에 `toByte()`, `toShort()`, `toInt()`, `toLong()`, `toFloat()`, `toDouble()`이 있다.
+- 정수 타입에는 `toByte()`, `toShort()`, `toInt()`, `toLong()`, `toFloat()`, `toDouble()`이 모두 있다. Float와 Double에서 Byte나 Short로는 바로 갈 수 없어 `d.toInt().toByte()`처럼 Int를 거친다.
 - 리터럴은 받는 쪽 타입에 맞춰진다. `val l: Long = 1`과 `val b: Byte = 1`은 된다. 단 `val d: Double = 1`은 오류라서 `1.0`으로 써야 한다.
 - 연산에서는 큰 쪽으로 맞춰진다. `1 + 2L`은 Long, `1 + 1.5`는 Double이다.
 - 축소 변환은 값이 잘린다. `300.toByte()`는 44, `3.9.toInt()`는 3(버림)이다. 반올림은 `roundToInt()`를 쓴다.
 - 문자열 변환: `"12".toInt()`(실패하면 NumberFormatException), `"12".toIntOrNull()`, `"1.5".toDouble()`, `12.toString()`.
 
-#### 연산에서 Java와 다른 점
+#### 연산 규칙
 
 | 항목 | Kotlin |
 | --- | --- |
@@ -206,6 +206,15 @@ fun main() {
     println(7 / 2)                   // 정수 나눗셈
     println(7 / 2.0)
     println(ratio)
+    val small: Byte = 127            // 받는 쪽 타입에 맞춰짐
+    val port: Short = 8080
+    println(small + port)            // Byte + Short는 Int
+    val unsigned: UInt = 4_000_000_000u   // Int로는 담을 수 없는 값
+    println(unsigned)
+    val letter: Char = 'A'
+    val isUpper: Boolean = letter in 'A'..'Z'
+    println("$letter ${letter.code} $isUpper")
+    println(Int.MAX_VALUE + 1)       // 넘치면 음수로 순환
 }
 ~~~
 
@@ -217,6 +226,10 @@ null
 3
 3.5
 0.5
+8207
+4000000000
+A 65 true
+-2147483648
 ~~~
 
 </details>
@@ -293,6 +306,7 @@ $name · ${expression} · """ · trimIndent()
 | Raw String | `"""..."""` | 없음. 역슬래시와 줄바꿈이 그대로 | 동작 |
 | 문자 | `'a'` | `'\n'`, `'\''` | – |
 
+- `$`가 많은 문자열(JSON 스키마, 쉘 스크립트)은 앞에 `$`를 여러 개 붙인다. `$$"""{"$ref": "$$name"}"""`에서는 `$$name`만 치환되고 `$ref`는 그대로 남는다(Kotlin 2.2부터).
 - `trimIndent()`는 공통 들여쓰기와 첫·마지막 빈 줄을 없앤다. `trimMargin()`은 각 줄에서 `|` 기호까지를 없앤다.
 
 #### 자주 쓰는 String 함수와 Java 대응
@@ -311,7 +325,7 @@ $name · ${expression} · """ · trimIndent()
 | `s.split(",")` | `s.split(",")` |
 | `new StringBuilder()` | `buildString { append("a") }` |
 
-- `split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex("\\s+"))`를 쓴다.
+- `split`의 차이에 주의한다. Java는 인자를 정규식으로, Kotlin은 일반 문자열로 해석한다. 정규식으로 나누려면 `s.split(Regex("\\s+"))`를 쓴다. 또 Java는 끝의 빈 문자열을 버리지만 Kotlin은 남긴다. `"a,b,,".split(",")`의 결과는 4개다.
 - String은 불변이다. `s[0] = 'x'`는 안 된다.
 
 ### Java

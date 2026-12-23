@@ -226,7 +226,7 @@ class UserRepository(private val api: LegacyApi, private val scope: CoroutineSco
     suspend fun loadUser(id: String): User = api.fetchUser(id)
 
     fun loadUserAsync(id: String): CompletableFuture<User> =   // Java용
-        scope.future { loadUser(id) }                // kotlinx-coroutines-jdk8
+        scope.future { loadUser(id) }                // kotlinx.coroutines.future.future
 }
 
 // ── Strings.kt (아래 줄이 파일의 첫 줄)

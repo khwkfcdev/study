@@ -36,7 +36,7 @@ KA.addPart({
             {
               list: [
                 "상위 클래스의 생성자 → 이 클래스의 프로퍼티 초기화식과 init 블록(소스에 적힌 순서대로) → 부 생성자의 본문.",
-                "init 블록에서 자기보다 아래에 선언된 프로퍼티를 읽으면 아직 초기화 전 값(0이나 null)이 나온다. 선언 순서가 실행 순서다."
+                "선언 순서가 실행 순서다. init 블록에서 자기보다 아래에 선언된 프로퍼티를 직접 읽으면 컴파일 오류다. 함수를 거쳐 간접으로 읽으면 컴파일은 되지만 초기화 전 값(0이나 null)이 나온다."
               ]
             },
             { h: "Java와 다른 점" },
@@ -179,6 +179,16 @@ fun main() {
               list: [
                 "읽기는 공개, 변경은 내부에서만: `var count = 0` 아래 줄에 `private set`",
                 "내부는 가변, 밖으로는 읽기 전용: `private val _items = mutableListOf<Item>()` 와 `val items: List<Item> get() = _items`",
+                "위 패턴을 프로퍼티 하나로 쓰는 문법(명시적 backing field)이 Kotlin 2.4에서 정식이 됐다. 클래스 안에서는 MutableList로, 밖에서는 List로 보인다."
+              ]
+            },
+            {
+              lang: "kotlin",
+              code: `val items: List<Item>
+    field = mutableListOf()`
+            },
+            {
+              list: [
                 "인터페이스에 프로퍼티 선언: `interface Named { val name: String }` 을 `class User(override val name: String) : Named`로 구현"
               ]
             },
@@ -420,7 +430,7 @@ label 계산
             { h: "누수와의 관계" },
             {
               list: [
-                "inner class, 객체 식, 바깥 멤버를 쓰는 람다는 바깥 인스턴스를 붙잡는다.",
+                "inner class, 그리고 바깥 멤버를 쓰는 객체 식과 람다는 바깥 인스턴스를 붙잡는다.",
                 "이런 객체를 싱글턴, static 필드, 오래 도는 스레드에 넘기면 Activity가 해제되지 않는다.",
                 "Kotlin의 중첩 클래스는 기본이 바깥 참조가 없는 쪽이라 Java보다 실수할 여지가 적다."
               ]
@@ -811,7 +821,7 @@ green
               list: [
                 "최상위, object, companion object 안에서만 선언한다.",
                 "기본 타입과 String만 된다. 함수 호출 결과는 넣을 수 없다.",
-                "컴파일할 때 사용하는 쪽에 값이 그대로 박힌다. 어노테이션 인자로 쓸 수 있는 것은 const뿐이다."
+                "컴파일할 때 사용하는 쪽에 값이 그대로 박힌다. 프로퍼티 중에서 어노테이션 인자로 쓸 수 있는 것은 const val뿐이다."
               ]
             },
             { h: "싱글턴을 쓸 때" },
@@ -996,7 +1006,7 @@ Loading`,
               q: "sealed UiState에 새 상태를 추가하고 exhaustive when에서 빠뜨리면?",
               options: [
                 "항상 무시",
-                "컴파일 오류 가능",
+                "컴파일 오류가 난다",
                 "무조건 NPE"
               ],
               answer: 1,
@@ -1038,6 +1048,7 @@ Loading`,
             { h: "value class 규칙" },
             {
               list: [
+                "JVM에서는 선언 위에 `@JvmInline`을 붙여야 한다.",
                 "주 생성자에 val 프로퍼티 하나만 둔다.",
                 "init 블록, 메서드, 계산 프로퍼티, 인터페이스 구현은 된다. 저장소가 있는 프로퍼티를 더 두거나 상속하는 것은 안 된다.",
                 "`===`(참조 비교)는 쓸 수 없다.",
@@ -1050,7 +1061,7 @@ Loading`,
               list: [
                 "긴 함수 타입에 이름 붙이기: `typealias OnResult = (Result<User>) -> Unit`",
                 "긴 제네릭 타입 줄이기: `typealias UserMap = Map<String, List<User>>`",
-                "최상위에만 선언한다.",
+                "최상위에 선언한다. Kotlin 2.3부터는 클래스, 인터페이스, object 안에도 선언할 수 있다. 함수 안에는 선언할 수 없다.",
                 "이름이 겹치는 두 클래스를 함께 쓸 때는 typealias 대신 import 별칭도 된다: `import com.a.User as RemoteUser`"
               ]
             }
@@ -1189,7 +1200,7 @@ class B : Base {                          // 부 생성자만 있을 때
             {
               list: [
                 "상속을 염두에 두고 설계하지 않은 클래스를 재정의하면 내부 동작이 깨지기 쉽다. Kotlin은 상속을 허용할 곳만 표시하게 했다.",
-                "final 클래스를 상속해야 동작하는 도구와 부딪힌다. Mockito 4까지는 final 클래스를 mock하지 못했다. 인터페이스와 Fake를 쓰거나 MockK를 쓴다.",
+                "final 클래스를 상속해야 동작하는 도구와 부딪힌다. Mockito 4까지는 기본 설정으로 final 클래스를 mock하지 못했다. 인터페이스와 Fake를 쓰거나 MockK를 쓴다.",
                 "구현을 재사용하려는 목적이라면 상속보다 인터페이스와 위임(`by`)을 먼저 본다."
               ]
             },

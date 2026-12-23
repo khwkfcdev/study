@@ -315,6 +315,7 @@ return은 가장 가까운 fun을 종료한다. 람다는 fun이 아니므로 �
 | --- | --- |
 | continue | `return@forEach` |
 | break | 일반 for 문으로 바꾸거나 `firstOrNull { }`, `takeWhile { }`, `any { }`를 쓴다 |
+| break를 흉내 내기 | `run loop@{ list.forEach { if (it == 3) return@loop } }` |
 
 #### 코루틴 빌더에서
 

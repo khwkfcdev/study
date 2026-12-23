@@ -45,6 +45,7 @@ val (count, setCount) = remember { mutableStateOf(0) }  // 값과 변경 함수�
 | 일반 지역 변수 | 사라진다 | 사라진다 | 사라진다 |
 | `remember` | 유지 | 사라진다 | 사라진다 |
 | `rememberSaveable` | 유지 | 유지 | 유지(Bundle에 저장) |
+| `retain` | 유지 | 유지 | 사라진다. 직렬화할 수 없는 객체(플레이어, 캐시)용. Compose 1.10부터 |
 | ViewModel | 유지 | 유지 | 사라진다. SavedStateHandle을 쓰면 유지 |
 
 #### Composable을 쓸 때의 규칙
@@ -308,7 +309,7 @@ Composable 함수는 상태가 바뀔 때마다, 순서와 횟수를 예측할 �
 #### rememberSaveable에 넣을 수 있는 것
 
 - 기본 타입, String, Parcelable(`@Parcelize`), Serializable, 그리고 이들의 리스트.
-- 그 밖의 타입은 `Saver`를 만들어 넘긴다(`listSaver`, `mapSaver`).
+- `@Serializable` 클래스는 `rememberSerializable`로 저장한다. 그 밖의 타입은 `Saver`를 만들어 넘긴다(`listSaver`, `mapSaver`).
 - Bundle에는 크기 한도가 있다. 큰 데이터 대신 ID만 저장하고 내용은 다시 조회한다.
 
 #### 상태를 두는 곳

@@ -283,7 +283,8 @@ fun main() {
                 head: ["원하는 동작", "코드"],
                 rows: [
                   ["continue", "`return@forEach`"],
-                  ["break", "일반 for 문으로 바꾸거나 `firstOrNull { }`, `takeWhile { }`, `any { }`를 쓴다"]
+                  ["break", "일반 for 문으로 바꾸거나 `firstOrNull { }`, `takeWhile { }`, `any { }`를 쓴다"],
+                  ["break를 흉내 내기", "`run loop@{ list.forEach { if (it == 3) return@loop } }`"]
                 ]
               }
             },
@@ -416,7 +417,7 @@ println(transform(3, ::twice) { it + 1 }) // 7`
               list: [
                 "`List`에는 변경 메서드가 없을 뿐이다. `val view: List<Int> = mutableList`로 받으면 원본이 바뀔 때 view에도 보인다.",
                 "확실히 끊으려면 `toList()`로 복사한다.",
-                "JVM에서는 List와 MutableList가 모두 `java.util.List`다. Java 코드는 수정할 수 있다."
+                "JVM에서는 List와 MutableList가 모두 `java.util.List`다. Java 코드는 수정 메서드를 호출할 수 있다. 원본이 바뀌거나 UnsupportedOperationException이 난다."
               ]
             },
             { h: "읽기" },
@@ -437,7 +438,7 @@ println(transform(3, ::twice) { it + 1 }) // 7`
               list: [
                 "`add`, `addAll`, `remove`, `removeAt`, `removeAll { 조건 }`, `clear()`, `list[i] = x`, `map[k] = v`, `sort()`, `sortBy { }`",
                 "`+`와 `-`는 새 컬렉션을 만든다: `val b = a + 1`",
-                "`+=`는 타입에 따라 다르게 동작한다. `var list: List<Int>`에서는 새 리스트를 만들어 다시 대입하고, `val list: MutableList<Int>`에서는 add다. `var`와 MutableList를 같이 쓰면 둘 중 무엇인지 모호해 컴파일 오류가 난다."
+                "`+=`는 타입에 따라 다르게 동작한다. `var list: List<Int>`에서는 새 리스트를 만들어 다시 대입하고, `val list: MutableList<Int>`에서는 add다. `var`와 MutableList를 같이 쓰면 예전 컴파일러는 모호하다는 오류를 냈고, Kotlin 2.5.0에서는 add로 동작한다. 읽는 사람이 헷갈리므로 val과 MutableList, var와 List 중 하나로 쓴다."
               ]
             },
             { h: "배열" },
@@ -1048,7 +1049,7 @@ Shape`,
               code: `val String.lastChar: Char
     get() = this[lastIndex]
 
-var View.isShown: Boolean
+var View.visible: Boolean          // View에 이미 있는 isShown 같은 이름은 멤버가 우선해 가려진다
     get() = visibility == View.VISIBLE
     set(value) { visibility = if (value) View.VISIBLE else View.GONE }`
             },
