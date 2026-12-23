@@ -556,9 +556,15 @@
     $("main").innerHTML = '<header class="page-head"><p class="eyebrow">찾아보기</p><h1>문법 사전</h1><p class="lead">기호와 키워드 ' + KA.symbols.length + '개의 뜻을 찾고, 그 문법을 다루는 주제로 이동합니다.</p></header><input id="glossFilter" class="field" type="search" placeholder="예: ?: , by, suspend, reified" aria-label="문법 사전 검색"><div id="glossBody"></div>';
     const draw = () => {
       const q = $("glossFilter").value.trim().toLowerCase();
+      const rank = (s) => { const names = s.sym.toLowerCase().split(/\s*\/\s*|\s+/); return s.sym.toLowerCase() === q ? 0 : names.includes(q) ? 1 : s.sym.toLowerCase().includes(q) ? 2 : 3; };
       const syms = KA.symbols.filter((s) => !q || [s.sym, s.meaning, s.example].some((v) => v.toLowerCase().includes(q)));
       const hits = q ? searchTopics(q).slice(0, 30) : [];
-      $("glossBody").innerHTML = (syms.length ? '<dl class="gloss">' + syms.map((s) => "<div><dt><code>" + esc(s.sym) + "</code></dt><dd>" + esc(s.meaning) + '<code class="sym-ex">' + esc(s.example) + "</code></dd></div>").join("") + "</dl>" : "") +
+      const card = (s) => "<div><dt><code>" + esc(s.sym) + "</code></dt><dd>" + esc(s.meaning) + '<code class="sym-ex">' + esc(s.example) + "</code>" + (S.topics.has(s.topic) ? '<a class="sym-link" href="#t-' + s.topic + '">' + esc(S.topics.get(s.topic).topic.title) + " →</a>" : "") + "</dd></div>";
+      const group = (title, list) => list.length ? "<h2>" + title + " " + list.length + '개</h2><dl class="gloss">' + list.map(card).join("") + "</dl>" : "";
+      const isWord = (s) => /^[A-Za-z]/.test(s.sym);
+      $("glossBody").innerHTML = (q
+        ? group("검색 결과", syms.map((s, i) => [rank(s), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]))
+        : group("키워드", syms.filter(isWord).sort((a, b) => a.sym.toLowerCase() < b.sym.toLowerCase() ? -1 : 1)) + group("기호", syms.filter((s) => !isWord(s)))) +
         (hits.length ? '<h2>관련 주제</h2><ul class="list">' + hits.map(({ topic, lesson }) => '<li><a href="#t-' + topic.id + '">' + esc(topic.title) + '</a><span class="sec-note">' + esc(lesson.title) + "</span></li>").join("") + "</ul>" : "") +
         (!syms.length && !hits.length ? '<div class="empty"><p>일치하는 항목이 없습니다.</p></div>' : "");
     };

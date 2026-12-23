@@ -41,6 +41,7 @@ for (const part of KA.parts) for (const lesson of part.lessons) {
     if (topic.runnable && !topic.output) problems.push(`${topic.id}: 실행 가능한 예제에 output 없음`);
   }
 }
+for (const s of KA.symbols) if (s.topic && !seen.has(s.topic)) problems.push(`사전이 없는 주제를 가리킴: ${s.topic}`);
 for (const cheat of KA.cheats) if (!seen.has(cheat.topic)) problems.push(`대응표가 없는 주제를 가리킴: ${cheat.topic}`);
 for (const id of Object.values(KA.legacy.topics)) if (!seen.has(id)) problems.push(`legacy 대응표가 없는 주제를 가리킴: ${id}`);
 if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
@@ -81,9 +82,9 @@ KA.parts.forEach((part, pi) => {
 });
 index += `\n총 ${lessonNo}강, ${topicCount}개 주제, 확인 문제 ${quizCount}개. [Java → Kotlin 대응표](CHEATSHEET.md) · [기호 사전](SYNTAX.md) · [학습실 안내](README.md)\n`;
 out.set("CURRICULUM.md", index);
-out.set("SYNTAX.md", "# Kotlin 기호와 키워드 사전\n\n" + KA.symbols.map((s, i) => `## ${i + 1}. ${s.sym}\n\n${s.meaning}\n\n${fence("kotlin", s.example)}`).join("\n\n") + "\n");
-const cell = (text) => "`` " + text.replace(/\|/g, "\\|") + " ``";
 const titleOf = (id) => KA.parts.flatMap((p) => p.lessons).flatMap((l) => l.topics).find((t) => t.id === id).title;
+out.set("SYNTAX.md", "# Kotlin 기호와 키워드 사전\n\n" + KA.symbols.map((s, i) => `## ${i + 1}. ${s.sym}\n\n${s.meaning}\n\n${fence("kotlin", s.example)}${s.topic ? `\n\n자세히: ${titleOf(s.topic)}` : ""}`).join("\n\n") + "\n");
+const cell = (text) => "`` " + text.replace(/\|/g, "\\|") + " ``";
 out.set("CHEATSHEET.md", "# Java → Kotlin 대응표\n\n| Java | Kotlin | 자세한 주제 |\n| --- | --- | --- |\n" + KA.cheats.map((c) => `| ${cell(c.java)} | ${cell(c.kotlin)} | ${titleOf(c.topic)} |`).join("\n") + "\n");
 
 const check = process.argv.includes("--check");
